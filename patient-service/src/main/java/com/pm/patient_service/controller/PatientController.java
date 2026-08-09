@@ -62,7 +62,6 @@ public class PatientController {
         PatientResponseDTO patientResponseDTO = patientService.updatePatient(id, patientRequestDTO);
         return ResponseEntity.ok().body(patientResponseDTO);
     }
-
     @Operation(summary = "Delete a patient", description = "Delete an existing patient by ID")
     @DeleteMapping("/{id}")
     public ResponseEntity<String> deletePatient(@PathVariable UUID id) {

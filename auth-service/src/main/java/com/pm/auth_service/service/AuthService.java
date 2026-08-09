@@ -12,7 +12,7 @@ import com.pm.auth_service.util.JwtUtil;
 public class AuthService {
 
     private final UserService userService;
-    private final PasswordEncoder passwordEncoder; // Injected from SecurityConfig
+    private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
 
     public AuthService(UserService userService, PasswordEncoder passwordEncoder, JwtUtil jwtUtil) {

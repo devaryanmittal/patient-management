@@ -20,7 +20,7 @@ import io.jsonwebtoken.security.SecurityException;
 @Component
 public class JwtUtil {
 
-    private final Key secretKey; // Initialize this with your secret key
+     private final Key secretKey; // Initialize this with your secret key
 
     public JwtUtil(@Value("${jwt.secret}") String secret) {
         byte[] keyBytes = Base64.getDecoder().decode(secret.getBytes(
