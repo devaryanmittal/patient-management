@@ -17,6 +17,7 @@ public class UserService {
     }
 
     public Optional<User> findByEmail(String email) {
+        // Implement logic to find user by email from the database
         return userRepository.findByEmail(email);
     }
 

@@ -2,6 +2,9 @@ package com.pm.patient_service.controller;
 
 import java.util.UUID;
 
+import com.pm.patient_service.exception.PatientNotFoundException;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -35,37 +38,45 @@ public class PatientController {
         this.patientService = patientService;
     }
 
-    @GetMapping
-    @Operation(summary = "Get all patients", description = "Retrieve a list of all patients")
-    public ResponseEntity<PagedPatientResponseDTO> getPatients(
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int size,
-            @RequestParam(defaultValue = "asc") String sort,
-            @RequestParam(defaultValue = "name") String sortField,
-            @RequestParam(defaultValue = "") String searchValue) {
-        PagedPatientResponseDTO patients = patientService.getPatients(page, size, sort, sortField, searchValue);
-        return ResponseEntity.ok().body(patients);
+    @GetMapping("/{id}")
+    @Operation(summary = "Get patient via id", description = "Retrieve a patient by their ID")
+    public ResponseEntity<PatientResponseDTO> getPatient(@PathVariable UUID id) {
+        PatientResponseDTO patient = patientService.getPatient(id);
+        return ResponseEntity.ok().body(patient);
     }
 
-    @Operation(summary = "Create a new patient", description = "Create a new patient with the provided details")
-    @PostMapping
-    public ResponseEntity<PatientResponseDTO> createPatient(@Validated({ Default.class,
-            CreatePatientValidationGroup.class }) @RequestBody PatientRequestDTO patientRequestDTO) {
-        PatientResponseDTO patientResponseDTO = patientService.createPatient(patientRequestDTO);
-        return ResponseEntity.ok().body(patientResponseDTO);
-    }
+@GetMapping
+@Operation(summary = "Get all patients", description = "Retrieve a list of all patients")
+public ResponseEntity<PagedPatientResponseDTO> getPatients(
+        @RequestParam(defaultValue = "1") int page,
+        @RequestParam(defaultValue = "10") int size,
+        @RequestParam(defaultValue = "asc") String sort,
+        @RequestParam(defaultValue = "name") String sortField,
+        @RequestParam(defaultValue = "") String searchValue) {
+    PagedPatientResponseDTO patients = patientService.getPatients(page, size, sort, sortField, searchValue);
+    return ResponseEntity.ok().body(patients);
+}
 
-    @Operation(summary = "Update an existing patient", description = "Update the details of an existing patient by ID")
-    @PutMapping("/{id}")
-    public ResponseEntity<PatientResponseDTO> updatePatient(@PathVariable UUID id,
-            @Validated({ Default.class }) @RequestBody PatientRequestDTO patientRequestDTO) {
-        PatientResponseDTO patientResponseDTO = patientService.updatePatient(id, patientRequestDTO);
-        return ResponseEntity.ok().body(patientResponseDTO);
-    }
-    @Operation(summary = "Delete a patient", description = "Delete an existing patient by ID")
-    @DeleteMapping("/{id}")
-    public ResponseEntity<String> deletePatient(@PathVariable UUID id) {
-        patientService.deletePatient(id);
-        return ResponseEntity.ok().body("Patient deleted successfully :" + id);
-    }
+@Operation(summary = "Create a new patient", description = "Create a new patient with the provided details")
+@PostMapping
+public ResponseEntity<PatientResponseDTO> createPatient(@Validated({Default.class,
+        CreatePatientValidationGroup.class}) @RequestBody PatientRequestDTO patientRequestDTO) {
+    PatientResponseDTO patientResponseDTO = patientService.createPatient(patientRequestDTO);
+    return ResponseEntity.ok().body(patientResponseDTO);
+}
+
+@Operation(summary = "Update an existing patient", description = "Update the details of an existing patient by ID")
+@PutMapping("/{id}")
+public ResponseEntity<PatientResponseDTO> updatePatient(@PathVariable UUID id,
+                                                        @Validated({Default.class}) @RequestBody PatientRequestDTO patientRequestDTO) {
+    PatientResponseDTO patientResponseDTO = patientService.updatePatient(id, patientRequestDTO);
+    return ResponseEntity.ok().body(patientResponseDTO);
+}
+
+@Operation(summary = "Delete a patient", description = "Delete an existing patient by ID")
+@DeleteMapping("/{id}")
+public ResponseEntity<String> deletePatient(@PathVariable UUID id) {
+    patientService.deletePatient(id);
+    return ResponseEntity.ok().body("Patient deleted successfully :" + id);
+}
 }

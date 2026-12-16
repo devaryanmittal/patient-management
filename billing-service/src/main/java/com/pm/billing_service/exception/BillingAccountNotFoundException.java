@@ -6,7 +6,4 @@ public class BillingAccountNotFoundException extends RuntimeException {
         super(message);
     }
 
-    public BillingAccountNotFoundException(String message, Throwable cause) {
-        super(message, cause);
-    }
 }

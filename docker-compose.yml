@@ -182,7 +182,7 @@ services:
       - auth-service
     environment:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
-      AUTH_SERVICE_URL: http://auth-service:4005
+      JWT_SECRET: mysecretkeymysecretkeymysecretkeymysecretkey
       
     # ---------------------------
   # Auth Service

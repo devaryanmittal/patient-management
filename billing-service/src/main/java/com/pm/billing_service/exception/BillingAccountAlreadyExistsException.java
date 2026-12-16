@@ -5,8 +5,4 @@ public class BillingAccountAlreadyExistsException extends RuntimeException {
     public BillingAccountAlreadyExistsException(String message) {
         super(message);
     }
-
-    public BillingAccountAlreadyExistsException(String message, Throwable cause) {
-        super(message, cause);
-    }
 }

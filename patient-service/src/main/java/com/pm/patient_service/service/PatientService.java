@@ -2,6 +2,7 @@ package com.pm.patient_service.service;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,6 +12,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
 import com.pm.patient_service.client.BillingInterface;
@@ -34,22 +36,34 @@ public class PatientService {
     private final PatientRepository patientRepository;
     private final BillingInterface billingInterface;
     private final KafkaProducer kafkaProducer;
-
-    private PatientService self;
+    private final RedisTemplate<String, PatientResponseDTO> redisTemplate;
 
     public PatientService(PatientRepository patientRepository, BillingInterface billingInterface,
-            KafkaProducer kafkaProducer) {
+                          KafkaProducer kafkaProducer, RedisTemplate<String, PatientResponseDTO> redisTemplate) {
         this.patientRepository = patientRepository;
         this.billingInterface = billingInterface;
         this.kafkaProducer = kafkaProducer;
+        this.redisTemplate = redisTemplate;
     }
 
-    @Autowired
-    public void setSelf(@Lazy PatientService self) {
-        this.self = self;
+
+    public PatientResponseDTO getPatient(UUID id) {
+
+        String cacheKey = "patient:" + id.toString();
+        PatientResponseDTO cached = redisTemplate.opsForValue().get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+        Optional<Patient> patient = patientRepository.findById(id);
+        if (patient.isPresent()) {
+            PatientResponseDTO patientResponseDTO = PatientMapper.toDTO(patient.get());
+            redisTemplate.opsForValue().set(cacheKey, patientResponseDTO);
+            return patientResponseDTO;
+        } else {
+            throw new PatientNotFoundException("Patient Not Found");
+        }
     }
 
-    @Cacheable(value = "patients", key = "{#size, #page, #sort, #sortField}", condition = "#searchValue == null || #searchValue.isEmpty()")
     public PagedPatientResponseDTO getPatients(int size, int page, String sort, String sortField, String searchValue) {
 
         Pageable pageable = PageRequest.of(page - 1, size,
@@ -84,7 +98,7 @@ public class PatientService {
         Patient patient = PatientMapper.toPatient(patientRequestDTO);
         Patient savedPatient = patientRepository.save(patient);
         // Use self-invocation to ensure Spring AOP intercepts the circuit breaker
-        self.callBillingService(savedPatient);
+        // self.callBillingService(savedPatient);
         kafkaProducer.sendPatientCreatedEvent(savedPatient);
         return PatientMapper.toDTO(savedPatient);
     }
