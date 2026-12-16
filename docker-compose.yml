@@ -182,7 +182,7 @@ services:
       - auth-service
     environment:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
-      JWT_SECRET: mysecretkeymysecretkeymysecretkeymysecretkey
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       
     # ---------------------------
   # Auth Service
@@ -204,7 +204,7 @@ services:
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       SPRING_SQL_INIT_MODE: always
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
-      JWT_SECRET: mysecretkeymysecretkeymysecretkeymysecretkey
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
 
   redis:
     image: redis
