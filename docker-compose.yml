@@ -53,9 +53,9 @@ services:
     image: postgres:15
     container_name: patient-db
     environment:
-      POSTGRES_DB: patientdb
-      POSTGRES_USER: patient_user
-      POSTGRES_PASSWORD: patient_password
+      POSTGRES_DB: ${PATIENT_DB_NAME}
+      POSTGRES_USER: ${PATIENT_DB_USERNAME}
+      POSTGRES_PASSWORD: ${PATIENT_DB_PASSWORD}
     ports:
       - "5433:5432"
     volumes:
@@ -120,9 +120,9 @@ services:
       - eureka-server
       - kafka
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://patient-postgres:5432/patientdb
-      SPRING_DATASOURCE_USERNAME: patient_user
-      SPRING_DATASOURCE_PASSWORD: patient_password
+      SPRING_DATASOURCE_URL: jdbc:postgresql://patient-postgres:5432/${PATIENT_DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${PATIENT_DB_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${PATIENT_DB_PASSWORD}
       SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
