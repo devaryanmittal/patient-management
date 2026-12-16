@@ -65,9 +65,9 @@ services:
     image: postgres:15
     container_name: billing-db
     environment:
-      POSTGRES_DB: billingdb
-      POSTGRES_USER: billing_user
-      POSTGRES_PASSWORD: billing_password
+      POSTGRES_DB: ${BILLING_DB_NAME}
+      POSTGRES_USER: ${BILLING_DB_USERNAME}
+      POSTGRES_PASSWORD: ${BILLING_DB_PASSWORD}
     ports:
       - "5434:5432"
     volumes:
@@ -77,9 +77,9 @@ services:
     image: postgres:15
     container_name: auth-db
     environment:
-      POSTGRES_DB: authdb
-      POSTGRES_USER: auth_user
-      POSTGRES_PASSWORD: auth_password
+      POSTGRES_DB: ${AUTH_DB_NAME}
+      POSTGRES_USER: ${AUTH_DB_USERNAME}
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD}
     ports:
       - "5435:5432"
     volumes:
@@ -97,9 +97,9 @@ services:
       - billing-postgres
       - eureka-server
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://billing-postgres:5432/billingdb
-      SPRING_DATASOURCE_USERNAME: billing_user
-      SPRING_DATASOURCE_PASSWORD: billing_password
+      SPRING_DATASOURCE_URL: jdbc:postgresql://billing-postgres:5432/${BILLING_DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${BILLING_DB_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${BILLING_DB_PASSWORD}
       SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
@@ -149,9 +149,9 @@ services:
       - analytics-postgres
     environment:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      SPRING_DATASOURCE_URL: jdbc:postgresql://analytics-postgres:5432/analyticsdb
-      SPRING_DATASOURCE_USERNAME: analytics_user
-      SPRING_DATASOURCE_PASSWORD: analytics_password
+      SPRING_DATASOURCE_URL: jdbc:postgresql://analytics-postgres:5432/${ANALYTICS_DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${ANALYTICS_DB_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${ANALYTICS_DB_PASSWORD}
       SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
@@ -196,10 +196,10 @@ services:
       - auth-postgres
       - eureka-server
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://auth-postgres:5432/authdb
-      SPRING_DATASOURCE_USERNAME: auth_user
-      SPRING_DATASOURCE_PASSWORD: auth_password
-      SPRING_DATASOURCE_DRIVERCLASSNAME: org.postgresql.Driver
+      SPRING_DATASOURCE_URL: jdbc:postgresql://auth-postgres:5432/${AUTH_DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${AUTH_DB_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${AUTH_DB_PASSWORD}
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
       SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       SPRING_SQL_INIT_MODE: always
@@ -218,9 +218,9 @@ services:
     image: postgres:15
     container_name: appointment-db
     environment:
-      POSTGRES_DB: appointmentdb
-      POSTGRES_USER: appointment_user
-      POSTGRES_PASSWORD: appointment_password
+      POSTGRES_DB: ${APPOINTMENT_DB_NAME}
+      POSTGRES_USER: ${APPOINTMENT_DB_USERNAME}
+      POSTGRES_PASSWORD: ${APPOINTMENT_DB_PASSWORD}
     ports:
       - "5436:5432"
     volumes:
@@ -230,9 +230,9 @@ services:
     image: postgres:15
     container_name: analytics-db
     environment:
-      POSTGRES_DB: analyticsdb
-      POSTGRES_USER: analytics_user
-      POSTGRES_PASSWORD: analytics_password
+      POSTGRES_DB: ${ANALYTICS_DB_NAME}
+      POSTGRES_USER: ${ANALYTICS_DB_USERNAME}
+      POSTGRES_PASSWORD: ${ANALYTICS_DB_PASSWORD}
     ports:
       - "5437:5432"
     volumes:
@@ -247,9 +247,9 @@ services:
       - kafka
       - appointment-postgres
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://appointment-postgres:5432/appointmentdb
-      SPRING_DATASOURCE_USERNAME: appointment_user
-      SPRING_DATASOURCE_PASSWORD: appointment_password
+      SPRING_DATASOURCE_URL: jdbc:postgresql://appointment-postgres:5432/${APPOINTMENT_DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${APPOINTMENT_DB_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${APPOINTMENT_DB_PASSWORD}
       SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
