@@ -2,8 +2,18 @@ services:
   eureka-server:
     build: ./eureka-service
     container_name: eureka-server
+
     ports:
-      - "8761:8761"
+      - "127.0.0.1:8761:8761"
+
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8761/actuator/health" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+    restart: unless-stopped
 
   # ---------------------------
   # Kafka + Zookeeper
@@ -11,55 +21,90 @@ services:
   zookeeper:
     image: confluentinc/cp-zookeeper:7.5.0
     container_name: zookeeper
+
     environment:
       ZOOKEEPER_CLIENT_PORT: 2181
       ZOOKEEPER_TICK_TIME: 2000
-    ports:
-      - "2181:2181"
+
+    healthcheck:
+      test: [ "CMD", "cub", "zk-ready", "localhost:2181", "10" ]
+      interval: 10s
+      timeout: 15s
+      retries: 5
+      start_period: 20s
+
+    restart: unless-stopped
 
   kafka:
     image: confluentinc/cp-kafka:7.5.0
     container_name: kafka
+
     depends_on:
-      - zookeeper
-    ports:
-      - "9092:9092"
+      zookeeper:
+        condition: service_healthy
+
     environment:
       KAFKA_BROKER_ID: 1
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
 
-      # internal docker communication
       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
       KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092
 
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
 
+    healthcheck:
+      test: [ "CMD", "kafka-topics", "--bootstrap-server", "localhost:9092", "--list" ]
+      interval: 15s
+      timeout: 15s
+      retries: 5
+      start_period: 90s
+
+    restart: unless-stopped
+
   kafka-ui:
     image: provectuslabs/kafka-ui:latest
     container_name: kafka-ui
+
     depends_on:
-      - kafka
+      kafka:
+        condition: service_healthy
+
     ports:
-      - "8085:8080"
+      - "127.0.0.1:8085:8080"
+
     environment:
       KAFKA_CLUSTERS_0_NAME: local
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
       KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+
+    restart: unless-stopped
   # ---------------------------
   # Databases
   # ---------------------------
   patient-postgres:
     image: postgres:15
     container_name: patient-db
+
     environment:
       POSTGRES_DB: ${PATIENT_DB_NAME}
       POSTGRES_USER: ${PATIENT_DB_USERNAME}
       POSTGRES_PASSWORD: ${PATIENT_DB_PASSWORD}
+
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
+
     volumes:
       - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+    restart: unless-stopped
 
   billing-postgres:
     image: postgres:15
@@ -69,9 +114,16 @@ services:
       POSTGRES_USER: ${BILLING_DB_USERNAME}
       POSTGRES_PASSWORD: ${BILLING_DB_PASSWORD}
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - billing_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
 
   auth-postgres:
     image: postgres:15
@@ -81,9 +133,16 @@ services:
       POSTGRES_USER: ${AUTH_DB_USERNAME}
       POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD}
     ports:
-      - "5435:5432"
+      - "127.0.0.1:5435:5432"
     volumes:
       - auth_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
 
   # ---------------------------
   # Billing Service
@@ -94,8 +153,12 @@ services:
     ports:
       - "4001:4001"
     depends_on:
-      - billing-postgres
-      - eureka-server
+      billing-postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://billing-postgres:5432/${BILLING_DB_NAME}
       SPRING_DATASOURCE_USERNAME: ${BILLING_DB_USERNAME}
@@ -115,10 +178,16 @@ services:
     ports:
       - "4000:4000"
     depends_on:
-      - patient-postgres
-      - billing-service
-      - eureka-server
-      - kafka
+      patient-postgres:
+        condition: service_healthy
+      billing-service:
+        condition: service_started
+      eureka-server:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://patient-postgres:5432/${PATIENT_DB_NAME}
       SPRING_DATASOURCE_USERNAME: ${PATIENT_DB_USERNAME}
@@ -130,8 +199,8 @@ services:
       BILLING_SERVICE_URL: http://billing-service:4001
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
       SPRING_CACHE_TYPE: redis
-      SPRING_CACHE_REDIS_HOSTNAME: redis
-      SPRING_CACHE_REDIS_PORT: 6379    
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
 
       # Kafka
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
@@ -145,8 +214,10 @@ services:
     ports:
       - "4002:4002"
     depends_on:
-      - kafka
-      - analytics-postgres
+      analytics-postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
     environment:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       SPRING_DATASOURCE_URL: jdbc:postgresql://analytics-postgres:5432/${ANALYTICS_DB_NAME}
@@ -166,7 +237,8 @@ services:
     ports:
       - "3000:3000"
     depends_on:
-      - analytics-postgres
+      analytics-postgres:
+        condition: service_healthy
   
   # ---------------------------
   # API Gateway Service
@@ -177,9 +249,12 @@ services:
     ports:
       - "4004:4004"
     depends_on:
-      - eureka-server
-      - redis
-      - auth-service
+      eureka-server:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
     environment:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
@@ -193,8 +268,10 @@ services:
     ports:
       - "4005:4005"
     depends_on:
-      - auth-postgres
-      - eureka-server
+      auth-postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://auth-postgres:5432/${AUTH_DB_NAME}
       SPRING_DATASOURCE_USERNAME: ${AUTH_DB_USERNAME}
@@ -207,12 +284,22 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
 
   redis:
-    image: redis
+    image: redis:7.4
     container_name: redis
+
     ports:
-      - "6379:6379"           
+      - "127.0.0.1:6379:6379"
+
     volumes:
-      - redis_data:/var/lib/redis/data
+      - redis_data:/data
+
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+    restart: unless-stopped
 
   appointment-postgres:
     image: postgres:15
@@ -222,9 +309,16 @@ services:
       POSTGRES_USER: ${APPOINTMENT_DB_USERNAME}
       POSTGRES_PASSWORD: ${APPOINTMENT_DB_PASSWORD}
     ports:
-      - "5436:5432"
+      - "127.0.0.1:5436:5432"
     volumes:
       - appointment_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
 
   analytics-postgres:
     image: postgres:15
@@ -234,9 +328,16 @@ services:
       POSTGRES_USER: ${ANALYTICS_DB_USERNAME}
       POSTGRES_PASSWORD: ${ANALYTICS_DB_PASSWORD}
     ports:
-      - "5437:5432"
+      - "127.0.0.1:5437:5432"
     volumes:
       - analytics_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
 
   appointment-service:
     build: ./appointment-service
@@ -244,8 +345,10 @@ services:
     ports:
       - "4006:4006"
     depends_on:
-      - kafka
-      - appointment-postgres
+      appointment-postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://appointment-postgres:5432/${APPOINTMENT_DB_NAME}
       SPRING_DATASOURCE_USERNAME: ${APPOINTMENT_DB_USERNAME}
@@ -265,8 +368,10 @@ services:
     ports:
       - "4007:4007"
     depends_on:
-      - kafka
-      - mailpit
+      kafka:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
     environment:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
 
@@ -287,7 +392,8 @@ services:
     ports:
       - "4008:4008"
     depends_on:
-      - eureka-server
+      eureka-server:
+        condition: service_healthy
     environment:
       SPRING_AI_OLLAMA_BASE_URL: http://host.docker.internal:11434
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
