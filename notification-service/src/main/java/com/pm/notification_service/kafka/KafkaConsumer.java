@@ -5,14 +5,17 @@ import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
 
 @Service
 public class KafkaConsumer {
 
     private final JavaMailSender mailSender;
+    private final String fromEmail;
 
-    public KafkaConsumer(JavaMailSender mailSender) {
+    public KafkaConsumer(JavaMailSender mailSender, @Value("${app.mail.from}") String fromEmail) {
         this.mailSender = mailSender;
+        this.fromEmail = fromEmail;
     }
 
     @KafkaListener(topics = "patient.created", groupId = "notification-group")
@@ -46,7 +49,7 @@ public class KafkaConsumer {
     private void sendEmail(String toEmail, String subject, String messageText) {
         try {
             SimpleMailMessage message = new SimpleMailMessage();
-            message.setFrom("noreply@healthcareapp.com");
+            message.setFrom(fromEmail);
             message.setTo(toEmail);
             message.setSubject(subject);
             message.setText(messageText);

@@ -266,8 +266,17 @@ services:
       - "4007:4007"
     depends_on:
       - kafka
+      - mailpit
     environment:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+
+      MAIL_HOST: ${MAIL_HOST}
+      MAIL_PORT: ${MAIL_PORT}
+      MAIL_USERNAME: ${MAIL_USERNAME}
+      MAIL_PASSWORD: ${MAIL_PASSWORD}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH}
+      MAIL_SMTP_STARTTLS: ${MAIL_SMTP_STARTTLS}
+      MAIL_FROM: ${MAIL_FROM}
 
   # ---------------------------
   # Chatbot Service
@@ -284,6 +293,15 @@ services:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
     extra_hosts:
       - "host.docker.internal:host-gateway"
+
+  # ---------------------------
+  # Mailpit - Local Email Testing
+  # ---------------------------
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: mailpit
+    ports:
+      - "127.0.0.1:8025:8025"
 
 volumes:
   postgres_data:
