@@ -256,7 +256,7 @@ services:
       auth-service:
         condition: service_started
     environment:
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_URL: http://eureka-server:8761/eureka/
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       
     # ---------------------------
