@@ -5,6 +5,7 @@ import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -37,5 +38,62 @@ public class GlobalExceptionHandler {
         errorMap.put("error", "An error occurred: " + ex.getMessage());
         errorMap.put("status", "ERROR");
         return new ResponseEntity<>(errorMap, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+
+    @ExceptionHandler(InvoiceNotFoundException.class)
+    public ResponseEntity<Map<String, String>> handleInvoiceNotFound(
+            InvoiceNotFoundException ex) {
+
+        Map<String, String> errorMap = new HashMap<>();
+
+        errorMap.put("error", ex.getMessage());
+        errorMap.put("status", "NOT_FOUND");
+
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(errorMap);
+    }
+
+    @ExceptionHandler(InvoiceAlreadyExistsException.class)
+    public ResponseEntity<Map<String, String>> handleInvoiceAlreadyExists(
+            InvoiceAlreadyExistsException ex) {
+
+        Map<String, String> errorMap = new HashMap<>();
+
+        errorMap.put("error", ex.getMessage());
+        errorMap.put("status", "ALREADY_EXISTS");
+
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(errorMap);
+    }
+
+    @ExceptionHandler(InvalidInvoiceStateException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidInvoiceState(
+            InvalidInvoiceStateException ex) {
+
+        Map<String, String> errorMap = new HashMap<>();
+
+        errorMap.put("error", ex.getMessage());
+        errorMap.put("status", "INVALID_INVOICE_STATE");
+
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(errorMap);
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, String>> handleValidationErrors(
+            MethodArgumentNotValidException ex) {
+
+        Map<String, String> errors = new HashMap<>();
+
+        ex.getBindingResult()
+                .getFieldErrors()
+                .forEach(error ->
+                        errors.put(
+                                error.getField(),
+                                error.getDefaultMessage()
+                        )
+                );
+
+        return ResponseEntity.badRequest().body(errors);
     }
 }

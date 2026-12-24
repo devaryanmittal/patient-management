@@ -1,0 +1,173 @@
+package com.pm.billing_service.service;
+
+import com.pm.billing_service.dto.InvoiceRequestDTO;
+import com.pm.billing_service.dto.InvoiceResponseDTO;
+import com.pm.billing_service.enums.InvoiceStatus;
+import com.pm.billing_service.exception.BillingAccountNotFoundException;
+import com.pm.billing_service.exception.InvoiceAlreadyExistsException;
+import com.pm.billing_service.exception.InvoiceNotFoundException;
+import com.pm.billing_service.exception.InvalidInvoiceStateException;
+import com.pm.billing_service.mapper.InvoiceMapper;
+import com.pm.billing_service.model.BillingAccount;
+import com.pm.billing_service.model.Invoice;
+import com.pm.billing_service.repository.BillingAccountRepository;
+import com.pm.billing_service.repository.InvoiceRepository;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Year;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+public class InvoiceService {
+
+    private final InvoiceRepository invoiceRepository;
+
+    private final BillingAccountRepository billingAccountRepository;
+
+    public InvoiceService(
+            InvoiceRepository invoiceRepository,
+            BillingAccountRepository billingAccountRepository) {
+
+        this.invoiceRepository = invoiceRepository;
+        this.billingAccountRepository = billingAccountRepository;
+    }
+
+    // Generate invoice number
+    private String generateInvoiceNumber() {
+
+        Long sequence = invoiceRepository.getNextInvoiceNumber();
+
+        return String.format(
+                "INV-%d-%06d",
+                Year.now().getValue(),
+                sequence
+        );
+    }
+
+    // Create invoice
+    @Transactional
+    public InvoiceResponseDTO createInvoice(
+            InvoiceRequestDTO request) {
+
+        BillingAccount billingAccount = billingAccountRepository
+                .findById(request.getBillingAccountId())
+                .orElseThrow(() ->
+                        new BillingAccountNotFoundException(
+                                "Billing account not found: "
+                                        + request.getBillingAccountId()
+                        )
+                );
+
+        if (!"ACTIVE".equalsIgnoreCase(
+                billingAccount.getStatus())) {
+
+            throw new InvalidInvoiceStateException(
+                    "Cannot create invoice for an inactive billing account"
+            );
+        }
+
+        if (request.getAppointmentId() != null &&
+                invoiceRepository.existsByAppointmentId(
+                        request.getAppointmentId())) {
+
+            throw new InvoiceAlreadyExistsException(
+                    "Invoice already exists for appointment: "
+                            + request.getAppointmentId()
+            );
+        }
+
+        String invoiceNumber = generateInvoiceNumber();
+
+        Invoice invoice = InvoiceMapper.toEntity(
+                request,
+                billingAccount,
+                invoiceNumber
+        );
+
+        Invoice savedInvoice = invoiceRepository.saveAndFlush(invoice);
+
+        return InvoiceMapper.toDTO(savedInvoice);
+    }
+
+    // Get invoice by ID
+    @Transactional(readOnly = true)
+    public InvoiceResponseDTO getInvoiceById(UUID id) {
+
+        Invoice invoice = invoiceRepository.findById(id)
+                .orElseThrow(() ->
+                        new InvoiceNotFoundException(
+                                "Invoice not found: " + id
+                        )
+                );
+
+        return InvoiceMapper.toDTO(invoice);
+    }
+
+    // Get invoice by invoice number
+    @Transactional(readOnly = true)
+    public InvoiceResponseDTO getInvoiceByNumber(
+            String invoiceNumber) {
+
+        Invoice invoice = invoiceRepository
+                .findByInvoiceNumber(invoiceNumber)
+                .orElseThrow(() ->
+                        new InvoiceNotFoundException(
+                                "Invoice not found: " + invoiceNumber
+                        )
+                );
+
+        return InvoiceMapper.toDTO(invoice);
+    }
+
+    // Get all invoices belonging to a patient
+    @Transactional(readOnly = true)
+    public List<InvoiceResponseDTO> getInvoicesByPatientId(
+            UUID patientId) {
+
+        return invoiceRepository
+                .findByBillingAccount_PatientId(patientId)
+                .stream()
+                .map(InvoiceMapper::toDTO)
+                .toList();
+    }
+
+    // Get invoices by status
+    @Transactional(readOnly = true)
+    public List<InvoiceResponseDTO> getInvoicesByStatus(
+            InvoiceStatus status) {
+
+        return invoiceRepository.findByStatus(status)
+                .stream()
+                .map(InvoiceMapper::toDTO)
+                .toList();
+    }
+
+    // Cancel invoice
+    @Transactional
+    public InvoiceResponseDTO cancelInvoice(UUID id) {
+
+        Invoice invoice = invoiceRepository.findById(id)
+                .orElseThrow(() ->
+                        new InvoiceNotFoundException(
+                                "Invoice not found: " + id
+                        )
+                );
+
+        if (invoice.getStatus() != InvoiceStatus.PENDING) {
+
+            throw new InvalidInvoiceStateException(
+                    "Only pending invoices can be cancelled"
+            );
+        }
+
+        invoice.setStatus(InvoiceStatus.CANCELLED);
+
+        Invoice updatedInvoice =
+                invoiceRepository.saveAndFlush(invoice);
+
+        return InvoiceMapper.toDTO(updatedInvoice);
+    }
+}
