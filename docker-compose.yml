@@ -167,7 +167,7 @@ services:
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
       SPRING_SQL_INIT_MODE: always
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_URL: http://eureka-server:8761/eureka/
 
   # ---------------------------
   # Patient Service (Kafka Producer)

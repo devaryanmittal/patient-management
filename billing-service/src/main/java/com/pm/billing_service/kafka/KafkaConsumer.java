@@ -1,13 +1,19 @@
 package com.pm.billing_service.kafka;
 
+import com.pm.billing_service.dto.BillingRequestDTO;
+import com.pm.billing_service.exception.BillingAccountAlreadyExistsException;
+import com.pm.billing_service.service.BillingService;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
 
-import com.pm.billing_service.dto.BillingRequestDTO;
-import com.pm.billing_service.service.BillingService;
-
 @Service
 public class KafkaConsumer {
+
+    private static final Logger log =
+            LoggerFactory.getLogger(KafkaConsumer.class);
 
     private final BillingService billingService;
 
@@ -15,19 +21,30 @@ public class KafkaConsumer {
         this.billingService = billingService;
     }
 
-    @KafkaListener(topics = "billing.account.pending", groupId = "billing-group")
-    public void consumePendingBillingAccount(KafkaEvent event) {
+    @KafkaListener(
+            topics = "patient.created",
+            groupId = "billing-group"
+    )
+    public void consumePatientCreatedEvent(KafkaEvent event) {
+
+        log.info("Received patient.created event for patient ID: {}",
+                event.getPatientId());
+
+        BillingRequestDTO request = new BillingRequestDTO();
+
+        request.setPatientId(event.getPatientId());
+        request.setName(event.getName());
+        request.setEmail(event.getEmail());
+        request.setAccountType("STANDARD");
+
         try {
-            BillingRequestDTO request = new BillingRequestDTO();
-            request.setPatientId(event.getPatientId());
-            request.setName(event.getName());
-            request.setEmail(event.getEmail());
-            request.setAccountType("STANDARD");
             billingService.createBillingAccount(request);
-        } catch (Exception e) {
-            System.err.println("Failed to process pending billing account for patient {}: {} :" + event.getPatientId() +
-                    " " + e.getMessage());
-            // You can implement dead-letter queue (DLQ) logic here if needed
+            log.info("Billing account created for patient ID: {}",
+                    event.getPatientId());
+
+        } catch (BillingAccountAlreadyExistsException ex) {
+            log.info("Duplicate event skipped for patient ID: {}",
+                    event.getPatientId());
         }
     }
 }
