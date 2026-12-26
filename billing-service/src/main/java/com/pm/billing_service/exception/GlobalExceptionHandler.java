@@ -96,4 +96,37 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity.badRequest().body(errors);
     }
+
+    @ExceptionHandler(PaymentNotFoundException.class)
+    public ResponseEntity<Map<String, String>> handlePaymentNotFound(
+            PaymentNotFoundException ex) {
+
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of(
+                        "error", ex.getMessage(),
+                        "status", "PAYMENT_NOT_FOUND"
+                ));
+    }
+
+    @ExceptionHandler(InvalidPaymentAmountException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidPaymentAmount(
+            InvalidPaymentAmountException ex) {
+
+        return ResponseEntity.badRequest()
+                .body(Map.of(
+                        "error", ex.getMessage(),
+                        "status", "INVALID_PAYMENT_AMOUNT"
+                ));
+    }
+
+    @ExceptionHandler(IdempotencyConflictException.class)
+    public ResponseEntity<Map<String, String>> handleIdempotencyConflict(
+            IdempotencyConflictException ex) {
+
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of(
+                        "error", ex.getMessage(),
+                        "status", "IDEMPOTENCY_CONFLICT"
+                ));
+    }
 }

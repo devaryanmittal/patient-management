@@ -149,7 +149,7 @@ public class InvoiceService {
     @Transactional
     public InvoiceResponseDTO cancelInvoice(UUID id) {
 
-        Invoice invoice = invoiceRepository.findById(id)
+        Invoice invoice = invoiceRepository.findByIdForUpdate(id)
                 .orElseThrow(() ->
                         new InvoiceNotFoundException(
                                 "Invoice not found: " + id

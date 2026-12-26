@@ -6,15 +6,6 @@ import com.pm.billing_service.dto.BillingRequestDTO;
 import com.pm.billing_service.dto.BillingResponseDTO;
 import com.pm.billing_service.model.BillingAccount;
 
-/**
- * BillingMapper
- * Maps between BillingAccount entity and DTOs
- * 
- * REFACTORED: Removed name and email mapping
- * - These fields are no longer stored in BillingAccount (avoid data
- * duplication)
- * - They exist in Patient entity which is owned by patient-service
- */
 public class BillingMapper {
 
     public static BillingAccount toEntity(BillingRequestDTO requestDTO) {
