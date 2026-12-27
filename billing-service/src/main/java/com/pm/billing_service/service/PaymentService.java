@@ -32,12 +32,16 @@ public class PaymentService {
 
     private final InvoiceRepository invoiceRepository;
 
+    private final OutboxService outboxService;
+
     public PaymentService(
             PaymentRepository paymentRepository,
-            InvoiceRepository invoiceRepository) {
+            InvoiceRepository invoiceRepository,
+            OutboxService outboxService) {
 
         this.paymentRepository = paymentRepository;
         this.invoiceRepository = invoiceRepository;
+        this.outboxService = outboxService;
     }
 
     // Generate transaction reference
@@ -128,6 +132,9 @@ public class PaymentService {
 
         // Step 12: Update invoice status
         updateInvoiceStatus(invoice, remainingBalance);
+
+// Save payment event in outbox
+        outboxService.savePaymentCompletedEvent(savedPayment);
 
         // Step 13: Return response
         return PaymentMapper.toDTO(savedPayment);
