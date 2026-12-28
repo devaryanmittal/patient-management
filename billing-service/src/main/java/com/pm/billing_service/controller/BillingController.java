@@ -17,6 +17,11 @@ import org.springframework.web.bind.annotation.RestController;
 import com.pm.billing_service.dto.BillingRequestDTO;
 import com.pm.billing_service.dto.BillingResponseDTO;
 import com.pm.billing_service.service.BillingService;
+import com.pm.billing_service.dto.PagedResponseDTO;
+import com.pm.billing_service.util.PaginationUtil;
+import org.springframework.data.domain.Pageable;
+import org.springframework.web.bind.annotation.RequestParam;
+import java.util.Set;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,6 +33,16 @@ import jakarta.validation.Valid;
 @Tag(name = "Billing", description = "APIs for managing billing accounts")
 public class BillingController {
 
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+            "id",
+            "name",
+            "email",
+            "status",
+            "accountType",
+            "createdDate",
+            "lastModifiedDate"
+    );
+
     private final BillingService billingService;
 
     public BillingController(BillingService billingService) {
@@ -36,9 +51,24 @@ public class BillingController {
 
     @GetMapping
     @Operation(summary = "Get all billing accounts", description = "Retrieve a list of all billing accounts")
-    public ResponseEntity<List<BillingResponseDTO>> getAllBillingAccounts() {
-        List<BillingResponseDTO> billingAccounts = billingService.getAllBillingAccounts();
-        return ResponseEntity.ok().body(billingAccounts);
+    public ResponseEntity<PagedResponseDTO<BillingResponseDTO>>
+    getAllBillingAccounts(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "createdDate") String sortField,
+            @RequestParam(defaultValue = "DESC") String direction) {
+
+        Pageable pageable = PaginationUtil.createPageable(
+                page,
+                size,
+                sortField,
+                direction,
+                ALLOWED_SORT_FIELDS
+        );
+
+        return ResponseEntity.ok(
+                billingService.getAllBillingAccounts(pageable)
+        );
     }
 
     @GetMapping("/patient/{patientId}")

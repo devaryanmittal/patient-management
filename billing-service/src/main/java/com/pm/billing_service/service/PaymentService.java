@@ -17,11 +17,13 @@ import com.pm.billing_service.repository.PaymentRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.pm.billing_service.dto.PagedResponseDTO;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.Year;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -253,25 +255,28 @@ public class PaymentService {
 
     // Get payment history for an invoice
     @Transactional(readOnly = true)
-    public List<PaymentResponseDTO> getPaymentsByInvoiceId(
-            UUID invoiceId) {
+    public PagedResponseDTO<PaymentResponseDTO>
+    getPaymentsByInvoiceId(UUID invoiceId, Pageable pageable) {
 
-        return paymentRepository.findByInvoice_Id(invoiceId)
-                .stream()
-                .map(PaymentMapper::toDTO)
-                .toList();
+        Page<PaymentResponseDTO> payments = paymentRepository
+                .findByInvoice_Id(invoiceId, pageable)
+                .map(PaymentMapper::toDTO);
+
+        return new PagedResponseDTO<>(payments);
     }
 
     // Get payment history for a patient
     @Transactional(readOnly = true)
-    public List<PaymentResponseDTO> getPaymentsByPatientId(
-            UUID patientId) {
+    public PagedResponseDTO<PaymentResponseDTO>
+    getPaymentsByPatientId(UUID patientId, Pageable pageable) {
 
-        return paymentRepository
-                .findByInvoice_BillingAccount_PatientId(patientId)
-                .stream()
-                .map(PaymentMapper::toDTO)
-                .toList();
+        Page<PaymentResponseDTO> payments = paymentRepository
+                .findByInvoice_BillingAccount_PatientId(
+                        patientId, pageable
+                )
+                .map(PaymentMapper::toDTO);
+
+        return new PagedResponseDTO<>(payments);
     }
 
     // Calculate outstanding balance

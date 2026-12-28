@@ -17,6 +17,9 @@ import com.pm.billing_service.mapper.BillingMapper;
 import com.pm.billing_service.model.BillingAccount;
 import com.pm.billing_service.repository.BillingAccountRepository;
 import org.springframework.transaction.annotation.Transactional;
+import com.pm.billing_service.dto.PagedResponseDTO;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 @Service
 public class BillingService {
@@ -29,11 +32,16 @@ public class BillingService {
         this.billingAccountRepository = billingAccountRepository;
     }
 
-    public List<BillingResponseDTO> getAllBillingAccounts() {
-        List<BillingAccount> billingAccounts = billingAccountRepository.findAll();
-        return billingAccounts.stream()
-                .map(BillingMapper::toDTO)
-                .toList();
+    @Transactional(readOnly = true)
+    public PagedResponseDTO<BillingResponseDTO>
+    getAllBillingAccounts(Pageable pageable) {
+
+        Page<BillingResponseDTO> billingAccounts =
+                billingAccountRepository
+                        .findAll(pageable)
+                        .map(BillingMapper::toDTO);
+
+        return new PagedResponseDTO<>(billingAccounts);
     }
 
     public BillingResponseDTO getBillingAccountByPatientId(UUID patientId) {

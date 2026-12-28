@@ -6,6 +6,12 @@ import com.pm.billing_service.service.PaymentService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import com.pm.billing_service.dto.PagedResponseDTO;
+import com.pm.billing_service.util.PaginationUtil;
+import org.springframework.data.domain.Pageable;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import java.util.Set;
 
 import jakarta.validation.Valid;
 
@@ -13,13 +19,22 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/payments")
 @Tag(name = "Payment", description = "Payment Management APIs")
 public class PaymentController {
+
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+            "id",
+            "paymentDate",
+            "amount",
+            "status",
+            "paymentMethod",
+            "transactionReference",
+            "createdDate"
+    );
 
     private final PaymentService paymentService;
 
@@ -62,21 +77,67 @@ public class PaymentController {
 
     @GetMapping("/invoice/{invoiceId}")
     @Operation(summary = "Get payment history for an invoice")
-    public ResponseEntity<List<PaymentResponseDTO>>
-    getPaymentsByInvoiceId(@PathVariable UUID invoiceId) {
+    public ResponseEntity<PagedResponseDTO<PaymentResponseDTO>>
+    getPaymentsByInvoiceId(
+            @PathVariable UUID invoiceId,
+
+            @RequestParam(defaultValue = "0")
+            int page,
+
+            @RequestParam(defaultValue = "10")
+            int size,
+
+            @RequestParam(defaultValue = "paymentDate")
+            String sortField,
+
+            @RequestParam(defaultValue = "DESC")
+            String direction) {
+
+        Pageable pageable = PaginationUtil.createPageable(
+                page,
+                size,
+                sortField,
+                direction,
+                ALLOWED_SORT_FIELDS
+        );
 
         return ResponseEntity.ok(
-                paymentService.getPaymentsByInvoiceId(invoiceId)
+                paymentService.getPaymentsByInvoiceId(
+                        invoiceId, pageable
+                )
         );
     }
 
     @GetMapping("/patient/{patientId}")
     @Operation(summary = "Get payment history for a patient")
-    public ResponseEntity<List<PaymentResponseDTO>>
-    getPaymentsByPatientId(@PathVariable UUID patientId) {
+    public ResponseEntity<PagedResponseDTO<PaymentResponseDTO>>
+    getPaymentsByPatientId(
+            @PathVariable UUID patientId,
+
+            @RequestParam(defaultValue = "0")
+            int page,
+
+            @RequestParam(defaultValue = "10")
+            int size,
+
+            @RequestParam(defaultValue = "paymentDate")
+            String sortField,
+
+            @RequestParam(defaultValue = "DESC")
+            String direction) {
+
+        Pageable pageable = PaginationUtil.createPageable(
+                page,
+                size,
+                sortField,
+                direction,
+                ALLOWED_SORT_FIELDS
+        );
 
         return ResponseEntity.ok(
-                paymentService.getPaymentsByPatientId(patientId)
+                paymentService.getPaymentsByPatientId(
+                        patientId, pageable
+                )
         );
     }
 

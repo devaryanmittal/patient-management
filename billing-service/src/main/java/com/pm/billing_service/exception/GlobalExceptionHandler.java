@@ -13,6 +13,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 
 @RestControllerAdvice
@@ -170,6 +171,29 @@ public class GlobalExceptionHandler {
                 .body(Map.of(
                         "error", "An unexpected database error occurred",
                         "status", "ERROR"
+                ));
+    }
+
+    @ExceptionHandler(InvalidPaginationException.class)
+    public ResponseEntity<Map<String, String>>
+    handleInvalidPagination(InvalidPaginationException ex) {
+
+        return ResponseEntity.badRequest()
+                .body(Map.of(
+                        "error", ex.getMessage(),
+                        "status", "INVALID_PAGINATION"
+                ));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Map<String, String>>
+    handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+
+        return ResponseEntity.badRequest()
+                .body(Map.of(
+                        "error", "Invalid value for parameter: "
+                                + ex.getName(),
+                        "status", "INVALID_PARAMETER"
                 ));
     }
 }

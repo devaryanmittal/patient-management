@@ -7,6 +7,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 
 import java.util.List;
 import java.util.Optional;
@@ -19,9 +22,17 @@ public interface InvoiceRepository
 
     List<Invoice> findByBillingAccount_Id(UUID billingAccountId);
 
-    List<Invoice> findByBillingAccount_PatientId(UUID patientId);
+    @EntityGraph(attributePaths = "billingAccount")
+    Page<Invoice> findByBillingAccount_PatientId(
+            UUID patientId,
+            Pageable pageable
+    );
 
-    List<Invoice> findByStatus(InvoiceStatus status);
+    @EntityGraph(attributePaths = "billingAccount")
+    Page<Invoice> findByStatus(
+            InvoiceStatus status,
+            Pageable pageable
+    );
 
     boolean existsByAppointmentId(UUID appointmentId);
 

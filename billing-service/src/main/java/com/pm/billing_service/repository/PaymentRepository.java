@@ -7,10 +7,12 @@ import com.pm.billing_service.model.Payment;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 
 
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -23,10 +25,16 @@ public interface PaymentRepository
             String transactionReference
     );
 
-    List<Payment> findByInvoice_Id(UUID invoiceId);
+    @EntityGraph(attributePaths = "invoice")
+    Page<Payment> findByInvoice_Id(
+            UUID invoiceId,
+            Pageable pageable
+    );
 
-    List<Payment> findByInvoice_BillingAccount_PatientId(
-            UUID patientId
+    @EntityGraph(attributePaths = "invoice")
+    Page<Payment> findByInvoice_BillingAccount_PatientId(
+            UUID patientId,
+            Pageable pageable
     );
 
     @Query("""

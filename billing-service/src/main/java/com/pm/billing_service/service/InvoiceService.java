@@ -16,6 +16,9 @@ import com.pm.billing_service.repository.InvoiceRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.pm.billing_service.dto.PagedResponseDTO;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.time.Year;
 import java.util.List;
@@ -124,25 +127,26 @@ public class InvoiceService {
 
     // Get all invoices belonging to a patient
     @Transactional(readOnly = true)
-    public List<InvoiceResponseDTO> getInvoicesByPatientId(
-            UUID patientId) {
+    public PagedResponseDTO<InvoiceResponseDTO>
+    getInvoicesByPatientId(UUID patientId, Pageable pageable) {
 
-        return invoiceRepository
-                .findByBillingAccount_PatientId(patientId)
-                .stream()
-                .map(InvoiceMapper::toDTO)
-                .toList();
+        Page<InvoiceResponseDTO> invoices = invoiceRepository
+                .findByBillingAccount_PatientId(patientId, pageable)
+                .map(InvoiceMapper::toDTO);
+
+        return new PagedResponseDTO<>(invoices);
     }
 
     // Get invoices by status
     @Transactional(readOnly = true)
-    public List<InvoiceResponseDTO> getInvoicesByStatus(
-            InvoiceStatus status) {
+    public PagedResponseDTO<InvoiceResponseDTO>
+    getInvoicesByStatus(InvoiceStatus status, Pageable pageable) {
 
-        return invoiceRepository.findByStatus(status)
-                .stream()
-                .map(InvoiceMapper::toDTO)
-                .toList();
+        Page<InvoiceResponseDTO> invoices = invoiceRepository
+                .findByStatus(status, pageable)
+                .map(InvoiceMapper::toDTO);
+
+        return new PagedResponseDTO<>(invoices);
     }
 
     // Cancel invoice

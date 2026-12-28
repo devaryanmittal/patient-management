@@ -13,6 +13,11 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import com.pm.billing_service.dto.PagedResponseDTO;
+import com.pm.billing_service.util.PaginationUtil;
+import org.springframework.data.domain.Pageable;
+import org.springframework.web.bind.annotation.RequestParam;
+import java.util.Set;
 
 import java.util.List;
 import java.util.UUID;
@@ -21,6 +26,16 @@ import java.util.UUID;
 @RequestMapping("/invoices")
 @Tag(name = "Invoice", description = "Invoice Management APIs")
 public class InvoiceController {
+
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+            "id",
+            "invoiceNumber",
+            "totalAmount",
+            "status",
+            "dueDate",
+            "createdDate",
+            "lastModifiedDate"
+    );
 
     private final InvoiceService invoiceService;
 
@@ -62,21 +77,49 @@ public class InvoiceController {
 
     @GetMapping("/patient/{patientId}")
     @Operation(summary = "Get all invoices of a patient")
-    public ResponseEntity<List<InvoiceResponseDTO>>
-    getInvoicesByPatientId(@PathVariable UUID patientId) {
+    public ResponseEntity<PagedResponseDTO<InvoiceResponseDTO>>
+    getInvoicesByPatientId(
+            @PathVariable UUID patientId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "createdDate") String sortField,
+            @RequestParam(defaultValue = "DESC") String direction) {
+
+        Pageable pageable = PaginationUtil.createPageable(
+                page,
+                size,
+                sortField,
+                direction,
+                ALLOWED_SORT_FIELDS
+        );
 
         return ResponseEntity.ok(
-                invoiceService.getInvoicesByPatientId(patientId)
+                invoiceService.getInvoicesByPatientId(
+                        patientId, pageable
+                )
         );
     }
 
     @GetMapping("/status/{status}")
     @Operation(summary = "Get invoices by status")
-    public ResponseEntity<List<InvoiceResponseDTO>>
-    getInvoicesByStatus(@PathVariable InvoiceStatus status) {
+    public ResponseEntity<PagedResponseDTO<InvoiceResponseDTO>>
+    getInvoicesByStatus(
+            @PathVariable InvoiceStatus status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "createdDate") String sortField,
+            @RequestParam(defaultValue = "DESC") String direction) {
+
+        Pageable pageable = PaginationUtil.createPageable(
+                page,
+                size,
+                sortField,
+                direction,
+                ALLOWED_SORT_FIELDS
+        );
 
         return ResponseEntity.ok(
-                invoiceService.getInvoicesByStatus(status)
+                invoiceService.getInvoicesByStatus(status, pageable)
         );
     }
 
