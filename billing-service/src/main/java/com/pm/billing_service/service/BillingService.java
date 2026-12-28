@@ -69,8 +69,9 @@ public class BillingService {
         return BillingMapper.toDTO(savedAccount);
     }
 
+    @Transactional
     public BillingResponseDTO updateBillingAccount(UUID id, BillingRequestDTO billingRequestDTO) {
-        BillingAccount billingAccount = billingAccountRepository.findById(id)
+        BillingAccount billingAccount = billingAccountRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new BillingAccountNotFoundException(
                         "Billing account not found with id: " + id));
 
@@ -89,8 +90,7 @@ public class BillingService {
     @Transactional
     public BillingResponseDTO deactivateBillingAccount(UUID id) {
 
-        BillingAccount billingAccount = billingAccountRepository
-                .findById(id)
+        BillingAccount billingAccount = billingAccountRepository.findByIdForUpdate(id)
                 .orElseThrow(() ->
                         new BillingAccountNotFoundException(
                                 "Billing account not found with id: " + id
@@ -112,8 +112,7 @@ public class BillingService {
     @Transactional
     public BillingResponseDTO activateBillingAccount(UUID id) {
 
-        BillingAccount billingAccount = billingAccountRepository
-                .findById(id)
+        BillingAccount billingAccount = billingAccountRepository.findByIdForUpdate(id)
                 .orElseThrow(() ->
                         new BillingAccountNotFoundException(
                                 "Billing account not found with id: " + id

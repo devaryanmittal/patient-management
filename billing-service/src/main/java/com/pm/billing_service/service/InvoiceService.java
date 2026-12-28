@@ -57,7 +57,7 @@ public class InvoiceService {
             InvoiceRequestDTO request) {
 
         BillingAccount billingAccount = billingAccountRepository
-                .findById(request.getBillingAccountId())
+                .findByIdForUpdate(request.getBillingAccountId())
                 .orElseThrow(() ->
                         new BillingAccountNotFoundException(
                                 "Billing account not found: "
