@@ -2,6 +2,7 @@ package com.pm.billing_service.service;
 
 import com.pm.billing_service.dto.InvoiceRequestDTO;
 import com.pm.billing_service.dto.InvoiceResponseDTO;
+import com.pm.billing_service.enums.BillingAccountStatus;
 import com.pm.billing_service.enums.InvoiceStatus;
 import com.pm.billing_service.exception.BillingAccountNotFoundException;
 import com.pm.billing_service.exception.InvoiceAlreadyExistsException;
@@ -61,8 +62,7 @@ public class InvoiceService {
                         )
                 );
 
-        if (!"ACTIVE".equalsIgnoreCase(
-                billingAccount.getStatus())) {
+        if (billingAccount.getStatus() != BillingAccountStatus.ACTIVE) {
 
             throw new InvalidInvoiceStateException(
                     "Cannot create invoice for an inactive billing account"

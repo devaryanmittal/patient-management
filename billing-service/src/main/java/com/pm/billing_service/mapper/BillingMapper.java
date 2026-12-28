@@ -14,14 +14,13 @@ public class BillingMapper {
         billingAccount.setName(requestDTO.getName());
         billingAccount.setEmail(requestDTO.getEmail());
         billingAccount.setAccountType(requestDTO.getAccountType() != null ? requestDTO.getAccountType() : "STANDARD");
-        billingAccount.setStatus("ACTIVE");
         return billingAccount;
     }
 
     public static BillingResponseDTO toDTO(BillingAccount billingAccount) {
         BillingResponseDTO responseDTO = new BillingResponseDTO();
         responseDTO.setId(billingAccount.getId().toString());
-        responseDTO.setStatus(billingAccount.getStatus());
+        responseDTO.setStatus(billingAccount.getStatus().name());
         responseDTO.setPatientId(billingAccount.getPatientId().toString());
         responseDTO.setName(billingAccount.getName());
         responseDTO.setEmail(billingAccount.getEmail());

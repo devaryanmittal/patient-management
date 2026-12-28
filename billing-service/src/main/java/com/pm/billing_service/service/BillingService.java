@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
+import com.pm.billing_service.enums.BillingAccountStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -15,6 +16,7 @@ import com.pm.billing_service.exception.BillingAccountNotFoundException;
 import com.pm.billing_service.mapper.BillingMapper;
 import com.pm.billing_service.model.BillingAccount;
 import com.pm.billing_service.repository.BillingAccountRepository;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class BillingService {
@@ -76,19 +78,49 @@ public class BillingService {
         return BillingMapper.toDTO(updatedAccount);
     }
 
-    public void deleteBillingAccount(UUID id) {
-        if (!billingAccountRepository.existsById(id)) {
-            throw new BillingAccountNotFoundException("Billing account not found with id: " + id);
+    @Transactional
+    public BillingResponseDTO deactivateBillingAccount(UUID id) {
+
+        BillingAccount billingAccount = billingAccountRepository
+                .findById(id)
+                .orElseThrow(() ->
+                        new BillingAccountNotFoundException(
+                                "Billing account not found with id: " + id
+                        )
+                );
+
+        if (billingAccount.getStatus() == BillingAccountStatus.INACTIVE) {
+            return BillingMapper.toDTO(billingAccount);
         }
-        billingAccountRepository.deleteById(id);
-        log.info("Billing account deleted with ID: {}", id);
+
+        billingAccount.setStatus(BillingAccountStatus.INACTIVE);
+        billingAccount.setLastModifiedDate(LocalDateTime.now());
+
+        log.info("Billing account deactivated with ID: {}", id);
+
+        return BillingMapper.toDTO(billingAccount);
     }
 
-    public void deleteBillingAccountByPatientId(UUID patientId) {
-        BillingAccount billingAccount = billingAccountRepository.findByPatientId(patientId)
-                .orElseThrow(() -> new BillingAccountNotFoundException(
-                        "Billing account not found for patient: " + patientId));
-        billingAccountRepository.delete(billingAccount);
-        log.info("Billing account deleted for patient: {}", patientId);
+    @Transactional
+    public BillingResponseDTO activateBillingAccount(UUID id) {
+
+        BillingAccount billingAccount = billingAccountRepository
+                .findById(id)
+                .orElseThrow(() ->
+                        new BillingAccountNotFoundException(
+                                "Billing account not found with id: " + id
+                        )
+                );
+
+        if (billingAccount.getStatus() == BillingAccountStatus.ACTIVE) {
+            return BillingMapper.toDTO(billingAccount);
+        }
+
+        billingAccount.setStatus(BillingAccountStatus.ACTIVE);
+        billingAccount.setLastModifiedDate(LocalDateTime.now());
+
+        log.info("Billing account activated with ID: {}", id);
+
+        return BillingMapper.toDTO(billingAccount);
     }
 }

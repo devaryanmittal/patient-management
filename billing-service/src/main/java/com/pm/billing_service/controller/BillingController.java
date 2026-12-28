@@ -5,8 +5,8 @@ import java.util.UUID;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -64,17 +64,29 @@ public class BillingController {
         return ResponseEntity.ok().body(billingAccount);
     }
 
-    @DeleteMapping("/{id}")
-    @Operation(summary = "Delete a billing account by ID", description = "Delete an existing billing account by its ID")
-    public ResponseEntity<String> deleteBillingAccount(@PathVariable UUID id) {
-        billingService.deleteBillingAccount(id);
-        return ResponseEntity.ok().body("Billing account deleted successfully: " + id);
+    @PatchMapping("/{id}/deactivate")
+    @Operation(
+            summary = "Deactivate billing account",
+            description = "Deactivate a billing account while preserving financial history"
+    )
+    public ResponseEntity<BillingResponseDTO> deactivateBillingAccount(
+            @PathVariable UUID id) {
+
+        return ResponseEntity.ok(
+                billingService.deactivateBillingAccount(id)
+        );
     }
 
-    @DeleteMapping("/patient/{patientId}")
-    @Operation(summary = "Delete billing account by patient ID", description = "Delete the billing account associated with a patient")
-    public ResponseEntity<String> deleteBillingAccountByPatientId(@PathVariable UUID patientId) {
-        billingService.deleteBillingAccountByPatientId(patientId);
-        return ResponseEntity.ok().body("Billing account deleted successfully for patient: " + patientId);
+    @PatchMapping("/{id}/activate")
+    @Operation(
+            summary = "Activate billing account",
+            description = "Reactivate an inactive billing account"
+    )
+    public ResponseEntity<BillingResponseDTO> activateBillingAccount(
+            @PathVariable UUID id) {
+
+        return ResponseEntity.ok(
+                billingService.activateBillingAccount(id)
+        );
     }
 }

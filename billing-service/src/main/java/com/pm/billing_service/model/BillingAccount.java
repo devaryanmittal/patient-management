@@ -13,6 +13,9 @@ import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import com.pm.billing_service.enums.BillingAccountStatus;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 
 /**
  * BillingAccount Entity
@@ -47,7 +50,9 @@ public class BillingAccount {
     private String email;
 
     @NotNull
-    private String status;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private BillingAccountStatus status = BillingAccountStatus.ACTIVE;
 
     @NotNull
     private String accountType;
