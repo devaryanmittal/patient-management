@@ -14,7 +14,19 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
-@Table(name = "payments")
+@Table(
+        name = "payments",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uk_payment_idempotency_key",
+                        columnNames = "idempotency_key"
+                ),
+                @UniqueConstraint(
+                        name = "uk_payment_transaction_reference",
+                        columnNames = "transaction_reference"
+                )
+        }
+)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -39,10 +51,10 @@ public class Payment {
     @Column(nullable = false)
     private PaymentStatus status = PaymentStatus.PENDING;
 
-    @Column(nullable = false, unique = true)
+    @Column(name = "transaction_reference", nullable = false)
     private String transactionReference;
 
-    @Column(nullable = false, unique = true, updatable = false)
+    @Column(name = "idempotency_key", nullable = false, updatable = false)
     private UUID idempotencyKey;
 
     private LocalDateTime paymentDate;

@@ -3,6 +3,10 @@ package com.pm.billing_service.exception;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -10,8 +14,15 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 
+
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log =
+            LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    private static final String IDEMPOTENCY_CONSTRAINT =
+            "uk_payment_idempotency_key";
 
     @ExceptionHandler(BillingAccountNotFoundException.class)
     public ResponseEntity<Map<String, String>> handleBillingAccountNotFound(
@@ -34,10 +45,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, String>> handleGlobalException(
             Exception ex, WebRequest request) {
-        Map<String, String> errorMap = new HashMap<>();
-        errorMap.put("error", "An error occurred: " + ex.getMessage());
-        errorMap.put("status", "ERROR");
-        return new ResponseEntity<>(errorMap, HttpStatus.INTERNAL_SERVER_ERROR);
+
+        log.error("Unexpected internal server error", ex);
+
+        return ResponseEntity
+                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(Map.of(
+                        "error", "An unexpected error occurred",
+                        "status", "ERROR"
+                ));
     }
 
     @ExceptionHandler(InvoiceNotFoundException.class)
@@ -127,6 +143,33 @@ public class GlobalExceptionHandler {
                 .body(Map.of(
                         "error", ex.getMessage(),
                         "status", "IDEMPOTENCY_CONFLICT"
+                ));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, String>>
+    handleDataIntegrityViolation(DataIntegrityViolationException ex) {
+
+        Throwable cause = ex.getCause();
+
+        if (cause instanceof ConstraintViolationException violation
+                && IDEMPOTENCY_CONSTRAINT.equals(
+                violation.getConstraintName())) {
+
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of(
+                            "error", "Idempotency key already used",
+                            "status", "IDEMPOTENCY_CONFLICT"
+                    ));
+        }
+
+        log.error("Unexpected database integrity violation", ex);
+
+        return ResponseEntity
+                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(Map.of(
+                        "error", "An unexpected database error occurred",
+                        "status", "ERROR"
                 ));
     }
 }
