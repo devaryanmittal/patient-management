@@ -3,6 +3,7 @@ package com.pm.billing_service.model;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+import com.pm.billing_service.enums.PatientStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -60,4 +61,11 @@ public class BillingAccount {
     private LocalDateTime createdDate;
 
     private LocalDateTime lastModifiedDate;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private PatientStatus patientStatus = PatientStatus.ACTIVE;
+
+    @Column(nullable = false)
+    private long lastProcessedStatusVersion = 0L;
 }

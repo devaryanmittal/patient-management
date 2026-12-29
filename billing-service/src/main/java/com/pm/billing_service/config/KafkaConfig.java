@@ -8,6 +8,7 @@ import org.apache.kafka.common.serialization.ByteArraySerializer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.pm.billing_service.kafka.PatientStatusChangedEvent;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -31,6 +32,9 @@ public class KafkaConfig {
 
     private static final String DLT_TOPIC =
             "patient.created.billing.DLT";
+
+    private static final String STATUS_DLT_TOPIC =
+            "patient.status.changed.billing.DLT";
 
     @Bean
     public NewTopic billingDeadLetterTopic() {
@@ -56,7 +60,14 @@ public class KafkaConfig {
                                     exception
                             );
 
-                            return new TopicPartition(DLT_TOPIC, -1);
+                            String destinationTopic = switch (record.topic()) {
+
+                                case "patient.status.changed" -> STATUS_DLT_TOPIC;
+
+                                default -> DLT_TOPIC;
+                            };
+
+                            return new TopicPartition(destinationTopic, -1);
                         }
                 );
 
@@ -88,10 +99,26 @@ public class KafkaConfig {
             extends DelegatingByTypeSerializer {
 
         public BillingValueSerializer() {
+
             super(Map.of(
-                    byte[].class, new ByteArraySerializer(),
-                    KafkaEvent.class, new JsonSerializer<KafkaEvent>()
+                    byte[].class,
+                    new ByteArraySerializer(),
+
+                    KafkaEvent.class,
+                    new JsonSerializer<KafkaEvent>(),
+
+                    PatientStatusChangedEvent.class,
+                    new JsonSerializer<PatientStatusChangedEvent>()
             ));
         }
+    }
+
+    @Bean
+    public NewTopic patientStatusDeadLetterTopic() {
+
+        return TopicBuilder.name(STATUS_DLT_TOPIC)
+                .partitions(1)
+                .replicas(1)
+                .build();
     }
 }

@@ -27,4 +27,13 @@ public interface BillingAccountRepository extends JpaRepository<BillingAccount, 
     Optional<BillingAccount> findByIdForUpdate(
             @Param("id") UUID id
     );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+    SELECT b FROM BillingAccount b
+    WHERE b.patientId = :patientId
+    """)
+    Optional<BillingAccount> findByPatientIdForUpdate(
+            @Param("patientId") UUID patientId
+    );
 }

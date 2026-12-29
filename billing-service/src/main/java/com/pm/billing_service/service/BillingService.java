@@ -1,7 +1,6 @@
 package com.pm.billing_service.service;
 
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.UUID;
 
 import com.pm.billing_service.dto.UpdateBillingAccountRequestDTO;
@@ -9,7 +8,7 @@ import com.pm.billing_service.enums.BillingAccountStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-
+import com.pm.billing_service.kafka.PatientStatusChangedEvent;
 import com.pm.billing_service.dto.BillingRequestDTO;
 import com.pm.billing_service.dto.BillingResponseDTO;
 import com.pm.billing_service.exception.BillingAccountAlreadyExistsException;
@@ -134,5 +133,53 @@ public class BillingService {
         log.info("Billing account activated with ID: {}", id);
 
         return BillingMapper.toDTO(billingAccount);
+    }
+
+    @Transactional
+    public void processPatientStatusChangedEvent(
+            PatientStatusChangedEvent event) {
+
+        if (event == null
+                || event.getEventId() == null
+                || event.getPatientId() == null
+                || event.getStatus() == null
+                || event.getStatusVersion() == null
+                || event.getStatusVersion() <= 0
+                || event.getOccurredAt() == null) {
+
+            throw new IllegalArgumentException(
+                    "Invalid patient status event"
+            );
+        }
+
+        BillingAccount billingAccount = billingAccountRepository
+                .findByPatientIdForUpdate(event.getPatientId())
+                .orElseThrow(() ->
+                        new BillingAccountNotFoundException(
+                                "Billing account not found for patient: "
+                                        + event.getPatientId()
+                        )
+                );
+
+        if (event.getStatusVersion()
+                <= billingAccount.getLastProcessedStatusVersion()) {
+
+            log.info("Duplicate or outdated event ignored: {}",
+                    event.getEventId());
+
+            return;
+        }
+
+        billingAccount.setPatientStatus(event.getStatus());
+
+        billingAccount.setLastProcessedStatusVersion(
+                event.getStatusVersion()
+        );
+
+        billingAccount.setLastModifiedDate(LocalDateTime.now());
+
+        log.info("Processed patient status event: {}, version: {}",
+                event.getEventId(),
+                event.getStatusVersion());
     }
 }

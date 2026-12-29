@@ -11,6 +11,9 @@ import jakarta.persistence.Id;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+import com.pm.patient_service.enums.PatientStatus;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 
 @Data
 @Entity
@@ -37,4 +40,11 @@ public class Patient {
     @NotNull
     private LocalDate registeredDate;
 
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private PatientStatus status = PatientStatus.ACTIVE;
+
+    @Column(nullable = false)
+    private long statusVersion = 0L;
 }

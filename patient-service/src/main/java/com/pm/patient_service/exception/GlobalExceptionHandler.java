@@ -37,4 +37,15 @@ public class GlobalExceptionHandler {
         errors.put("error", ex.getMessage());
         return new ResponseEntity<>(errors, HttpStatus.NOT_FOUND);
     }
+
+    @ExceptionHandler(InactivePatientException.class)
+    public ResponseEntity<Map<String, String>>
+    handleInactivePatientException(InactivePatientException ex) {
+
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of(
+                        "error", ex.getMessage(),
+                        "status", "INACTIVE_PATIENT"
+                ));
+    }
 }

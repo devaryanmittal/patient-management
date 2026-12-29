@@ -72,4 +72,22 @@ public class KafkaConsumer {
             );
         }
     }
+
+    @KafkaListener(
+            topics = "patient.status.changed",
+            groupId = "billing-patient-status-group",
+            properties = {
+                    "spring.json.value.default.type="
+                            + "com.pm.billing_service.kafka.PatientStatusChangedEvent",
+                    "spring.json.use.type.headers=false",
+                    "auto.offset.reset=earliest"
+            }
+    )
+    public void consumePatientStatusChangedEvent(
+            PatientStatusChangedEvent event) {
+
+        log.info("Received patient.status.changed event");
+
+        billingService.processPatientStatusChangedEvent(event);
+    }
 }

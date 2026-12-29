@@ -14,6 +14,7 @@ import com.pm.billing_service.model.Invoice;
 import com.pm.billing_service.repository.BillingAccountRepository;
 import com.pm.billing_service.repository.InvoiceRepository;
 
+import com.pm.billing_service.enums.PatientStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.pm.billing_service.dto.PagedResponseDTO;
@@ -69,6 +70,13 @@ public class InvoiceService {
 
             throw new InvalidInvoiceStateException(
                     "Cannot create invoice for an inactive billing account"
+            );
+        }
+
+        if (billingAccount.getPatientStatus() != PatientStatus.ACTIVE) {
+
+            throw new InvalidInvoiceStateException(
+                    "Cannot create invoice for an inactive patient"
             );
         }
 

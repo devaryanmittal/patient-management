@@ -4,7 +4,10 @@ import com.pm.patient_service.dto.validators.CreatePatientValidationGroup;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import lombok.Data;import java.time.LocalDate;
+import lombok.Data;
+
+import java.time.LocalDate;
+
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.PastOrPresent;
@@ -30,12 +33,7 @@ public class PatientRequestDTO {
     @Past(message = "Date of birth must be in the past")
     private LocalDate dateOfBirth;
 
-    @NotNull(
-            groups = CreatePatientValidationGroup.class,
-            message = "Registered date is required"
-    )
-    @PastOrPresent(
-            message = "Registered date cannot be in the future"
-    )
+    @NotNull(groups = CreatePatientValidationGroup.class, message = "Registered date is required")
+    @PastOrPresent(message = "Registered date cannot be in the future")
     private LocalDate registeredDate;
 }
