@@ -8,6 +8,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
+import java.util.Set;
 
 @Service
 public class KafkaConsumer {
@@ -16,9 +19,14 @@ public class KafkaConsumer {
             LoggerFactory.getLogger(KafkaConsumer.class);
 
     private final BillingService billingService;
+    private final Validator validator;
 
-    public KafkaConsumer(BillingService billingService) {
+    public KafkaConsumer(
+            BillingService billingService,
+            Validator validator) {
+
         this.billingService = billingService;
+        this.validator = validator;
     }
 
     @KafkaListener(
@@ -36,6 +44,7 @@ public class KafkaConsumer {
         request.setName(event.getName());
         request.setEmail(event.getEmail());
         request.setAccountType("STANDARD");
+        validateRequest(request);
 
         try {
             billingService.createBillingAccount(request);
@@ -45,6 +54,22 @@ public class KafkaConsumer {
         } catch (BillingAccountAlreadyExistsException ex) {
             log.info("Duplicate event skipped for patient ID: {}",
                     event.getPatientId());
+        }
+    }
+
+    private void validateRequest(BillingRequestDTO request) {
+
+        Set<ConstraintViolation<BillingRequestDTO>> violations =
+                validator.validate(request);
+
+        if (!violations.isEmpty()) {
+
+            log.warn("Invalid patient.created event. Violation count: {}",
+                    violations.size());
+
+            throw new IllegalArgumentException(
+                    "Invalid patient.created event"
+            );
         }
     }
 }

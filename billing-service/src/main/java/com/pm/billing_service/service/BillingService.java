@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
+import com.pm.billing_service.dto.UpdateBillingAccountRequestDTO;
 import com.pm.billing_service.enums.BillingAccountStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -70,21 +71,25 @@ public class BillingService {
     }
 
     @Transactional
-    public BillingResponseDTO updateBillingAccount(UUID id, BillingRequestDTO billingRequestDTO) {
-        BillingAccount billingAccount = billingAccountRepository.findByIdForUpdate(id)
-                .orElseThrow(() -> new BillingAccountNotFoundException(
-                        "Billing account not found with id: " + id));
+    public BillingResponseDTO updateBillingAccount(
+            UUID id,
+            UpdateBillingAccountRequestDTO requestDTO) {
 
-        // Only update accountType (patientId and other fields are immutable)
-        // Name and email are NOT stored in BillingAccount anymore - they belong to
-        // Patient entity
-        if (billingRequestDTO.getAccountType() != null) {
-            billingAccount.setAccountType(billingRequestDTO.getAccountType());
-        }
+        BillingAccount billingAccount = billingAccountRepository
+                .findByIdForUpdate(id)
+                .orElseThrow(() ->
+                        new BillingAccountNotFoundException(
+                                "Billing account not found with id: " + id
+                        )
+                );
+
+        billingAccount.setAccountType(
+                requestDTO.getAccountType().trim()
+        );
+
         billingAccount.setLastModifiedDate(LocalDateTime.now());
 
-        BillingAccount updatedAccount = billingAccountRepository.save(billingAccount);
-        return BillingMapper.toDTO(updatedAccount);
+        return BillingMapper.toDTO(billingAccount);
     }
 
     @Transactional

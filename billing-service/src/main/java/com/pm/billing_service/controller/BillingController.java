@@ -3,6 +3,7 @@ package com.pm.billing_service.controller;
 import java.util.List;
 import java.util.UUID;
 
+import com.pm.billing_service.dto.UpdateBillingAccountRequestDTO;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -87,11 +88,18 @@ public class BillingController {
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Update a billing account", description = "Update the details of an existing billing account")
-    public ResponseEntity<BillingResponseDTO> updateBillingAccount(@PathVariable UUID id,
-            @Valid @RequestBody BillingRequestDTO billingRequestDTO) {
-        BillingResponseDTO billingAccount = billingService.updateBillingAccount(id, billingRequestDTO);
-        return ResponseEntity.ok().body(billingAccount);
+    @Operation(
+            summary = "Update billing account",
+            description = "Update the account type of an existing billing account"
+    )
+    public ResponseEntity<BillingResponseDTO> updateBillingAccount(
+            @PathVariable UUID id,
+            @Valid @RequestBody
+            UpdateBillingAccountRequestDTO requestDTO) {
+
+        return ResponseEntity.ok(
+                billingService.updateBillingAccount(id, requestDTO)
+        );
     }
 
     @PatchMapping("/{id}/deactivate")
