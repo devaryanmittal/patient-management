@@ -51,7 +51,10 @@ public class BillingController {
     }
 
     @GetMapping
-    @Operation(summary = "Get all billing accounts", description = "Retrieve a list of all billing accounts")
+    @Operation(
+            summary = "Get paginated billing accounts",
+            description = "Retrieve billing accounts with pagination and sorting"
+    )
     public ResponseEntity<PagedResponseDTO<BillingResponseDTO>>
     getAllBillingAccounts(
             @RequestParam(defaultValue = "0") int page,

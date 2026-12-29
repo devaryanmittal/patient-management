@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 
 
 @RestControllerAdvice
@@ -194,6 +195,17 @@ public class GlobalExceptionHandler {
                         "error", "Invalid value for parameter: "
                                 + ex.getName(),
                         "status", "INVALID_PARAMETER"
+                ));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, String>>
+    handleHttpMessageNotReadable(HttpMessageNotReadableException ex) {
+
+        return ResponseEntity.badRequest()
+                .body(Map.of(
+                        "error", "Malformed JSON or invalid request body",
+                        "status", "INVALID_REQUEST_BODY"
                 ));
     }
 }
