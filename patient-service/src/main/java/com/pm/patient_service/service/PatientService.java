@@ -5,9 +5,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cache.annotation.Cacheable;
-import org.springframework.context.annotation.Lazy;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.time.Duration;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -33,6 +36,14 @@ import io.github.resilience4j.retry.annotation.Retry;
 @Service
 public class PatientService {
 
+    private static final Logger log =
+            LoggerFactory.getLogger(PatientService.class);
+
+    private static final String CACHE_PREFIX = "patient:v2:";
+
+    @Value("${patient.cache.ttl-minutes:10}")
+    private long cacheTtlMinutes;
+
     private final PatientRepository patientRepository;
     private final BillingInterface billingInterface;
     private final KafkaProducer kafkaProducer;
@@ -49,19 +60,57 @@ public class PatientService {
 
     public PatientResponseDTO getPatient(UUID id) {
 
-        String cacheKey = "patient:" + id.toString();
-        PatientResponseDTO cached = redisTemplate.opsForValue().get(cacheKey);
-        if (cached != null) {
-            return cached;
+        String cacheKey = CACHE_PREFIX + id;
+
+        // Step 1: Check Redis
+        try {
+
+            PatientResponseDTO cachedPatient =
+                    redisTemplate.opsForValue().get(cacheKey);
+
+            if (cachedPatient != null) {
+
+                log.debug("Patient cache HIT");
+
+                return cachedPatient;
+            }
+
+            log.debug("Patient cache MISS");
+
+        } catch (DataAccessException ex) {
+
+            log.warn(
+                    "Redis read failed. Falling back to PostgreSQL"
+            );
         }
-        Optional<Patient> patient = patientRepository.findById(id);
-        if (patient.isPresent()) {
-            PatientResponseDTO patientResponseDTO = PatientMapper.toDTO(patient.get());
-            redisTemplate.opsForValue().set(cacheKey, patientResponseDTO);
-            return patientResponseDTO;
-        } else {
-            throw new PatientNotFoundException("Patient Not Found");
+
+        // Step 2: Fetch from PostgreSQL
+        Patient patient = patientRepository.findById(id)
+                .orElseThrow(() ->
+                        new PatientNotFoundException(
+                                "Patient not found with id: " + id
+                        )
+                );
+
+        PatientResponseDTO response =
+                PatientMapper.toDTO(patient);
+
+        // Step 3: Store in Redis with TTL
+        try {
+
+            redisTemplate.opsForValue().set(
+                    cacheKey,
+                    response,
+                    Duration.ofMinutes(cacheTtlMinutes)
+            );
+
+        } catch (DataAccessException ex) {
+
+            log.warn("Redis cache write failed");
         }
+
+        // Step 4: Return response
+        return response;
     }
 
     public PagedPatientResponseDTO getPatients(int size, int page, String sort, String sortField, String searchValue) {
@@ -132,9 +181,9 @@ public class PatientService {
         patient.setName(patientRequestDTO.getName());
         patient.setEmail(patientRequestDTO.getEmail());
         patient.setAddress(patientRequestDTO.getAddress());
-        patient.setDateOfBirth(LocalDate.parse(patientRequestDTO.getDateOfBirth()));
-        patient.setRegisteredDate(LocalDate.parse(patientRequestDTO.getRegisteredDate()));
+        patient.setDateOfBirth(patientRequestDTO.getDateOfBirth());
         Patient updatedPatient = patientRepository.save(patient);
+        evictPatientCache(id);
         kafkaProducer.sendPatientUpdatedEvent(updatedPatient);
         return PatientMapper.toDTO(updatedPatient);
     }
@@ -144,5 +193,23 @@ public class PatientService {
             throw new PatientNotFoundException("Patient not found with id: " + id);
         }
         patientRepository.deleteById(id);
+
+        evictPatientCache(id);
+    }
+
+    private void evictPatientCache(UUID id) {
+
+        String cacheKey = CACHE_PREFIX + id;
+
+        try {
+
+            redisTemplate.delete(cacheKey);
+
+            log.debug("Patient cache evicted");
+
+        } catch (DataAccessException ex) {
+
+            log.warn("Failed to evict patient cache");
+        }
     }
 }
