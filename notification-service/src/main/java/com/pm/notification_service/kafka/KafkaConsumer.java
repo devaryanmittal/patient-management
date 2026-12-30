@@ -18,45 +18,87 @@ public class KafkaConsumer {
         this.fromEmail = fromEmail;
     }
 
-    @KafkaListener(topics = "patient.created", groupId = "notification-group")
-    public void handlePatientEvents(KafkaEvent event) {
-        if ("PATIENT_CREATED".equalsIgnoreCase(event.getEventType())) {
-            String email = event.getEmail();
-            String name = event.getName();
-
-            if (email != null) {
-                sendEmail(email,
-                        "Welcome to Our Healthcare Network!",
-                        "Hello " + name + ",\n\nYour profile has been registered in the system successfully.");
+    @KafkaListener(
+            topics = "patient.created",
+            groupId = "notification-group",
+            properties = {
+                    "spring.json.value.default.type=com.pm.notification_service.kafka.KafkaEvent",
+                    "spring.json.use.type.headers=false"
             }
-        }
+    )
+        public void handlePatientEvents(KafkaEvent event) {
+
+            if (event == null
+                    || event.getPatientId() == null
+                    || event.getPatientId().isBlank()
+                    || event.getName() == null
+                    || event.getName().isBlank()
+                    || event.getEmail() == null
+                    || event.getEmail().isBlank()
+                    || !"PATIENT_CREATED".equalsIgnoreCase(
+                    event.getEventType())) {
+
+                throw new IllegalArgumentException(
+                        "Invalid patient created event"
+                );
+            }
+
+            sendEmail(
+                    event.getEmail(),
+                    "Welcome to Our Healthcare Network!",
+                    "Hello " + event.getName()
+                            + ",\n\nYour profile has been registered "
+                            + "in the system successfully."
+            );
     }
 
-    @KafkaListener(topics = "appointment-event", groupId = "notification-group")
+    @KafkaListener(
+            topics = "appointment-event",
+            groupId = "notification-group",
+            properties = {
+                    "spring.json.value.default.type=com.pm.notification_service.kafka.AppointmentEvent",
+                    "spring.json.use.type.headers=false"
+            }
+    )
     public void handleAppointmentEvents(AppointmentEvent event) {
-        if ("APPOINTMENT_CREATED".equalsIgnoreCase(event.getEventType())) {
-            String email = event.getPatientEmail();
-            String date = event.getAppointmentDate();
 
-            if (email != null) {
-                sendEmail(email,
-                        "Appointment Scheduled Successfully",
-                        "Hello,\n\nYour medical appointment has been recorded for: " + date);
-            }
+        if (event == null
+                || event.getAppointmentId() == null
+                || event.getAppointmentId().isBlank()
+                || event.getPatientEmail() == null
+                || event.getPatientEmail().isBlank()
+                || event.getAppointmentDate() == null
+                || event.getAppointmentDate().isBlank()
+                || !"APPOINTMENT_CREATED".equalsIgnoreCase(
+                event.getEventType())) {
+
+            throw new IllegalArgumentException(
+                    "Invalid appointment created event"
+            );
         }
+
+        sendEmail(
+                event.getPatientEmail(),
+                "Appointment Scheduled Successfully",
+                "Hello,\n\nYour medical appointment "
+                        + "has been recorded for: "
+                        + event.getAppointmentDate()
+        );
     }
 
-    private void sendEmail(String toEmail, String subject, String messageText) {
-        try {
-            SimpleMailMessage message = new SimpleMailMessage();
-            message.setFrom(fromEmail);
-            message.setTo(toEmail);
-            message.setSubject(subject);
-            message.setText(messageText);
-            mailSender.send(message);
-            System.out.println("Dispatched notification message successfully to: " + toEmail);
-        } catch (MailException e) {
-            System.err.println("Failed to transmit email notification to " + toEmail + ": " + e.getMessage());
-        }
+    private void sendEmail(String toEmail,
+                           String subject,
+                           String messageText) {
+
+        SimpleMailMessage message = new SimpleMailMessage();
+
+        message.setFrom(fromEmail);
+        message.setTo(toEmail);
+        message.setSubject(subject);
+        message.setText(messageText);
+
+        mailSender.send(message);
+
+        System.out.println("Notification email sent successfully");
     }
 }

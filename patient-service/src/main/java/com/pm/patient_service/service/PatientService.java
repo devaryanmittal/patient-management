@@ -40,8 +40,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Service
 public class PatientService {
 
-    private static final Logger log =
-            LoggerFactory.getLogger(PatientService.class);
+    private static final Logger log = LoggerFactory.getLogger(PatientService.class);
 
     private static final String CACHE_PREFIX = "patient:v3:";
 
@@ -54,8 +53,7 @@ public class PatientService {
     private final RedisTemplate<String, PatientResponseDTO> redisTemplate;
     private final OutboxService outboxService;
 
-    public PatientService(PatientRepository patientRepository, BillingInterface billingInterface,
-                          KafkaProducer kafkaProducer, RedisTemplate<String, PatientResponseDTO> redisTemplate, OutboxService outboxService) {
+    public PatientService(PatientRepository patientRepository, BillingInterface billingInterface, KafkaProducer kafkaProducer, RedisTemplate<String, PatientResponseDTO> redisTemplate, OutboxService outboxService) {
         this.patientRepository = patientRepository;
         this.billingInterface = billingInterface;
         this.kafkaProducer = kafkaProducer;
@@ -71,8 +69,7 @@ public class PatientService {
         // Step 1: Check Redis
         try {
 
-            PatientResponseDTO cachedPatient =
-                    redisTemplate.opsForValue().get(cacheKey);
+            PatientResponseDTO cachedPatient = redisTemplate.opsForValue().get(cacheKey);
 
             if (cachedPatient != null) {
 
@@ -85,30 +82,18 @@ public class PatientService {
 
         } catch (DataAccessException ex) {
 
-            log.warn(
-                    "Redis read failed. Falling back to PostgreSQL"
-            );
+            log.warn("Redis read failed. Falling back to PostgreSQL");
         }
 
         // Step 2: Fetch from PostgreSQL
-        Patient patient = patientRepository.findById(id)
-                .orElseThrow(() ->
-                        new PatientNotFoundException(
-                                "Patient not found with id: " + id
-                        )
-                );
+        Patient patient = patientRepository.findById(id).orElseThrow(() -> new PatientNotFoundException("Patient not found with id: " + id));
 
-        PatientResponseDTO response =
-                PatientMapper.toDTO(patient);
+        PatientResponseDTO response = PatientMapper.toDTO(patient);
 
         // Step 3: Store in Redis with TTL
         try {
 
-            redisTemplate.opsForValue().set(
-                    cacheKey,
-                    response,
-                    Duration.ofMinutes(cacheTtlMinutes)
-            );
+            redisTemplate.opsForValue().set(cacheKey, response, Duration.ofMinutes(cacheTtlMinutes));
 
         } catch (DataAccessException ex) {
 
@@ -121,8 +106,7 @@ public class PatientService {
 
     public PagedPatientResponseDTO getPatients(int size, int page, String sort, String sortField, String searchValue) {
 
-        Pageable pageable = PageRequest.of(page - 1, size,
-                sort.equalsIgnoreCase("desc") ? Sort.by(sortField).descending() : Sort.by(sortField).ascending());
+        Pageable pageable = PageRequest.of(page - 1, size, sort.equalsIgnoreCase("desc") ? Sort.by(sortField).descending() : Sort.by(sortField).ascending());
 
         Page<Patient> patientPage;
         if (searchValue != null && !searchValue.isEmpty()) {
@@ -131,10 +115,7 @@ public class PatientService {
             patientPage = patientRepository.findAll(pageable);
         }
 
-        List<PatientResponseDTO> patientResponseDTOs = patientPage.getContent()
-                .stream()
-                .map(patient -> PatientMapper.toDTO(patient))
-                .toList();
+        List<PatientResponseDTO> patientResponseDTOs = patientPage.getContent().stream().map(patient -> PatientMapper.toDTO(patient)).toList();
 
         PagedPatientResponseDTO pagedPatientResponseDTO = new PagedPatientResponseDTO();
         pagedPatientResponseDTO.setPatients(patientResponseDTOs);
@@ -146,6 +127,7 @@ public class PatientService {
         return pagedPatientResponseDTO;
     }
 
+    @Transactional
     public PatientResponseDTO createPatient(PatientRequestDTO patientRequestDTO) {
         if (patientRepository.existsByEmail(patientRequestDTO.getEmail())) {
             throw new EmailAlreadyExistsException("Email already exists: " + patientRequestDTO.getEmail());
@@ -154,7 +136,7 @@ public class PatientService {
         Patient savedPatient = patientRepository.save(patient);
         // Use self-invocation to ensure Spring AOP intercepts the circuit breaker
         // self.callBillingService(savedPatient);
-        kafkaProducer.sendPatientCreatedEvent(savedPatient);
+        outboxService.savePatientCreatedEvent(savedPatient);
         return PatientMapper.toDTO(savedPatient);
     }
 
@@ -173,8 +155,7 @@ public class PatientService {
     public void callBillingServiceFallback(Patient savedPatient, Throwable e) {
         // Log error but don't fail patient creation if billing service fails or circuit
         // is open
-        System.err
-                .println("Failed to create billing account for patient (Circuit Breaker Fallback): " + e.getMessage());
+        System.err.println("Failed to create billing account for patient (Circuit Breaker Fallback): " + e.getMessage());
         kafkaProducer.sendBillingAccountEvent(savedPatient);
     }
 
@@ -184,9 +165,7 @@ public class PatientService {
 
         if (patient.getStatus() == PatientStatus.INACTIVE) {
 
-            throw new InactivePatientException(
-                    "Cannot update an inactive patient"
-            );
+            throw new InactivePatientException("Cannot update an inactive patient");
         }
         if (patientRepository.existsByEmailAndIdNot(patientRequestDTO.getEmail(), id)) {
             throw new EmailAlreadyExistsException("Email already exists: " + patientRequestDTO.getEmail());
@@ -197,7 +176,7 @@ public class PatientService {
         patient.setDateOfBirth(patientRequestDTO.getDateOfBirth());
         Patient updatedPatient = patientRepository.save(patient);
         evictCacheAfterCommit(id);
-        kafkaProducer.sendPatientUpdatedEvent(updatedPatient);
+        outboxService.savePatientUpdatedEvent(updatedPatient);
         return PatientMapper.toDTO(updatedPatient);
     }
 
@@ -212,9 +191,7 @@ public class PatientService {
 
         patient.setStatus(PatientStatus.INACTIVE);
 
-        patient.setStatusVersion(
-                patient.getStatusVersion() + 1
-        );
+        patient.setStatusVersion(patient.getStatusVersion() + 1);
 
         outboxService.savePatientStatusChangedEvent(patient);
 
@@ -234,9 +211,7 @@ public class PatientService {
 
         patient.setStatus(PatientStatus.ACTIVE);
 
-        patient.setStatusVersion(
-                patient.getStatusVersion() + 1
-        );
+        patient.setStatusVersion(patient.getStatusVersion() + 1);
 
         outboxService.savePatientStatusChangedEvent(patient);
 
@@ -263,24 +238,17 @@ public class PatientService {
 
     private Patient getPatientForUpdate(UUID id) {
 
-        return patientRepository.findByIdForUpdate(id)
-                .orElseThrow(() ->
-                        new PatientNotFoundException(
-                                "Patient not found with id: " + id
-                        )
-                );
+        return patientRepository.findByIdForUpdate(id).orElseThrow(() -> new PatientNotFoundException("Patient not found with id: " + id));
     }
 
     private void evictCacheAfterCommit(UUID id) {
 
-        TransactionSynchronizationManager.registerSynchronization(
-                new TransactionSynchronization() {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
 
-                    @Override
-                    public void afterCommit() {
-                        evictPatientCache(id);
-                    }
-                }
-        );
+            @Override
+            public void afterCommit() {
+                evictPatientCache(id);
+            }
+        });
     }
 }

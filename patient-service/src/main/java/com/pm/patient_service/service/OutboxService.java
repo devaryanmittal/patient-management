@@ -7,7 +7,7 @@ import com.pm.patient_service.kafka.PatientStatusChangedEvent;
 import com.pm.patient_service.model.OutboxEvent;
 import com.pm.patient_service.model.Patient;
 import com.pm.patient_service.repository.OutboxRepository;
-
+import com.pm.patient_service.kafka.KafkaEvent;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -64,6 +64,56 @@ public class OutboxService {
             throw new IllegalStateException(
                     "Failed to serialize patient status event",
                     ex
+            );
+        }
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void savePatientCreatedEvent(Patient patient) {
+        savePatientEvent(
+                patient,
+                "PATIENT_CREATED",
+                "patient.created"
+        );
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void savePatientUpdatedEvent(Patient patient) {
+        savePatientEvent(
+                patient,
+                "PATIENT_UPDATED",
+                "patient.updated"
+        );
+    }
+
+    private void savePatientEvent(
+            Patient patient,
+            String eventType,
+            String topic) {
+
+        KafkaEvent event = KafkaEvent.builder()
+                .patientId(patient.getId().toString())
+                .name(patient.getName())
+                .email(patient.getEmail())
+                .eventType(eventType)
+                .build();
+
+        try {
+            String payload = objectMapper.writeValueAsString(event);
+
+            OutboxEvent outboxEvent = new OutboxEvent();
+            outboxEvent.setId(UUID.randomUUID());
+            outboxEvent.setAggregateId(patient.getId());
+            outboxEvent.setEventType(eventType);
+            outboxEvent.setTopic(topic);
+            outboxEvent.setPayload(payload);
+            outboxEvent.setStatus(OutboxStatus.PENDING);
+
+            outboxRepository.save(outboxEvent);
+
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException(
+                    "Failed to serialize patient event", ex
             );
         }
     }
