@@ -8,8 +8,6 @@ import org.apache.kafka.common.serialization.ByteArraySerializer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.pm.billing_service.kafka.PatientStatusChangedEvent;
-
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -32,15 +30,6 @@ public class KafkaConfig {
 
     private static final String DLT_TOPIC =
             "billing.patient.DLT";
-
-    @Bean
-    public NewTopic billingDeadLetterTopic() {
-
-        return TopicBuilder.name(DLT_TOPIC)
-                .partitions(1)
-                .replicas(1)
-                .build();
-    }
 
     @Bean
     public DefaultErrorHandler kafkaErrorHandler(
@@ -87,10 +76,7 @@ public class KafkaConfig {
                     new ByteArraySerializer(),
 
                     KafkaEvent.class,
-                    new JsonSerializer<KafkaEvent>(),
-
-                    PatientStatusChangedEvent.class,
-                    new JsonSerializer<PatientStatusChangedEvent>()
+                    new JsonSerializer<KafkaEvent>()
             ));
         }
     }

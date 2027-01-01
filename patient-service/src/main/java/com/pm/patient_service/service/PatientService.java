@@ -1,41 +1,32 @@
 package com.pm.patient_service.service;
 
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.dao.DataAccessException;
+import com.pm.patient_service.dto.PagedPatientResponseDTO;
+import com.pm.patient_service.dto.PatientRequestDTO;
+import com.pm.patient_service.dto.PatientResponseDTO;
+import com.pm.patient_service.enums.PatientStatus;
+import com.pm.patient_service.exception.EmailAlreadyExistsException;
+import com.pm.patient_service.exception.InactivePatientException;
+import com.pm.patient_service.exception.PatientNotFoundException;
+import com.pm.patient_service.mapper.PatientMapper;
+import com.pm.patient_service.model.Patient;
+import com.pm.patient_service.repository.PatientRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import java.time.Duration;
-
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
-import com.pm.patient_service.client.BillingInterface;
-import com.pm.patient_service.dto.BillingRequestDTO;
-import com.pm.patient_service.dto.PagedPatientResponseDTO;
-import com.pm.patient_service.dto.PatientRequestDTO;
-import com.pm.patient_service.dto.PatientResponseDTO;
-import com.pm.patient_service.exception.EmailAlreadyExistsException;
-import com.pm.patient_service.exception.PatientNotFoundException;
-import com.pm.patient_service.kafka.KafkaProducer;
-import com.pm.patient_service.mapper.PatientMapper;
-import com.pm.patient_service.model.Patient;
-import com.pm.patient_service.repository.PatientRepository;
-import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
-import io.github.resilience4j.retry.annotation.Retry;
-import com.pm.patient_service.enums.PatientStatus;
-import com.pm.patient_service.exception.InactivePatientException;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
 
 @Service
 public class PatientService {
@@ -48,15 +39,11 @@ public class PatientService {
     private long cacheTtlMinutes;
 
     private final PatientRepository patientRepository;
-    private final BillingInterface billingInterface;
-    private final KafkaProducer kafkaProducer;
     private final RedisTemplate<String, PatientResponseDTO> redisTemplate;
     private final OutboxService outboxService;
 
-    public PatientService(PatientRepository patientRepository, BillingInterface billingInterface, KafkaProducer kafkaProducer, RedisTemplate<String, PatientResponseDTO> redisTemplate, OutboxService outboxService) {
+    public PatientService(PatientRepository patientRepository, RedisTemplate<String, PatientResponseDTO> redisTemplate, OutboxService outboxService) {
         this.patientRepository = patientRepository;
-        this.billingInterface = billingInterface;
-        this.kafkaProducer = kafkaProducer;
         this.redisTemplate = redisTemplate;
         this.outboxService = outboxService;
     }
@@ -138,25 +125,6 @@ public class PatientService {
         // self.callBillingService(savedPatient);
         outboxService.savePatientCreatedEvent(savedPatient);
         return PatientMapper.toDTO(savedPatient);
-    }
-
-    @CircuitBreaker(name = "billingService", fallbackMethod = "callBillingServiceFallback")
-    @Retry(name = "billingRetry")
-    public void callBillingService(Patient savedPatient) {
-        BillingRequestDTO billingRequest = new BillingRequestDTO();
-        // Use Feign client to create billing account for the new patient
-        billingRequest.setName(savedPatient.getName());
-        billingRequest.setEmail(savedPatient.getEmail());
-        billingRequest.setPatientId(savedPatient.getId().toString());
-        billingRequest.setAccountType("STANDARD");
-        billingInterface.createBillingAccount(billingRequest);
-    }
-
-    public void callBillingServiceFallback(Patient savedPatient, Throwable e) {
-        // Log error but don't fail patient creation if billing service fails or circuit
-        // is open
-        System.err.println("Failed to create billing account for patient (Circuit Breaker Fallback): " + e.getMessage());
-        kafkaProducer.sendBillingAccountEvent(savedPatient);
     }
 
     @Transactional

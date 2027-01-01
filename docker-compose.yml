@@ -180,8 +180,6 @@ services:
     depends_on:
       patient-postgres:
         condition: service_healthy
-      billing-service:
-        condition: service_started
       eureka-server:
         condition: service_healthy
       kafka:
@@ -196,7 +194,6 @@ services:
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
       SPRING_SQL_INIT_MODE: always
-      BILLING_SERVICE_URL: http://billing-service:4001
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
       SPRING_CACHE_TYPE: redis
       SPRING_DATA_REDIS_HOST: redis
