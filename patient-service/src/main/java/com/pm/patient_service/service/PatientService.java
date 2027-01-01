@@ -23,6 +23,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import java.util.Set;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Duration;
 import java.util.List;
@@ -30,6 +33,15 @@ import java.util.UUID;
 
 @Service
 public class PatientService {
+
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+            "id",
+            "name",
+            "email",
+            "dateOfBirth",
+            "registeredDate",
+            "status"
+    );
 
     private static final Logger log = LoggerFactory.getLogger(PatientService.class);
 
@@ -91,27 +103,63 @@ public class PatientService {
         return response;
     }
 
-    public PagedPatientResponseDTO getPatients(int size, int page, String sort, String sortField, String searchValue) {
+    @Transactional(readOnly = true)
+    public PagedPatientResponseDTO getPatients(
+            int page,
+            int size,
+            String sort,
+            String sortField,
+            String searchValue) {
 
-        Pageable pageable = PageRequest.of(page - 1, size, sort.equalsIgnoreCase("desc") ? Sort.by(sortField).descending() : Sort.by(sortField).ascending());
+        validatePagination(page, size, sort, sortField);
+
+        Sort.Direction direction =
+                Sort.Direction.fromString(sort);
+
+        Sort sorting = Sort.by(direction, sortField);
+
+        if (!"id".equals(sortField)) {
+            sorting = sorting.and(Sort.by("id"));
+        }
+
+        Pageable pageable = PageRequest.of(
+                page - 1,
+                size,
+                sorting
+        );
 
         Page<Patient> patientPage;
-        if (searchValue != null && !searchValue.isEmpty()) {
-            patientPage = patientRepository.findByNameContainingIgnoreCase(searchValue, pageable);
+
+        if (searchValue != null && !searchValue.isBlank()) {
+
+            patientPage = patientRepository
+                    .findByNameContainingIgnoreCase(
+                            searchValue.trim(),
+                            pageable
+                    );
+
         } else {
             patientPage = patientRepository.findAll(pageable);
         }
 
-        List<PatientResponseDTO> patientResponseDTOs = patientPage.getContent().stream().map(patient -> PatientMapper.toDTO(patient)).toList();
+        List<PatientResponseDTO> patients = patientPage
+                .getContent()
+                .stream()
+                .map(PatientMapper::toDTO)
+                .toList();
 
-        PagedPatientResponseDTO pagedPatientResponseDTO = new PagedPatientResponseDTO();
-        pagedPatientResponseDTO.setPatients(patientResponseDTOs);
-        pagedPatientResponseDTO.setPage(patientPage.getNumber() + 1);
-        pagedPatientResponseDTO.setSize(patientPage.getSize());
-        pagedPatientResponseDTO.setTotalElements((int) patientPage.getTotalElements());
-        pagedPatientResponseDTO.setTotalPages(patientPage.getTotalPages());
+        PagedPatientResponseDTO response =
+                new PagedPatientResponseDTO();
 
-        return pagedPatientResponseDTO;
+        response.setPatients(patients);
+        response.setPage(patientPage.getNumber() + 1);
+        response.setSize(patientPage.getSize());
+        response.setTotalElements(
+                Math.toIntExact(patientPage.getTotalElements())
+        );
+        response.setTotalPages(patientPage.getTotalPages());
+
+        return response;
     }
 
     @Transactional
@@ -219,5 +267,42 @@ public class PatientService {
                 evictPatientCache(id);
             }
         });
+    }
+
+    private void validatePagination(
+            int page,
+            int size,
+            String sort,
+            String sortField) {
+
+        if (page < 1) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Page number must be at least 1"
+            );
+        }
+
+        if (size < 1 || size > 100) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Page size must be between 1 and 100"
+            );
+        }
+
+        if (!"asc".equalsIgnoreCase(sort)
+                && !"desc".equalsIgnoreCase(sort)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Sort direction must be asc or desc"
+            );
+        }
+
+        if (!ALLOWED_SORT_FIELDS.contains(sortField)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid sort field"
+            );
+        }
     }
 }

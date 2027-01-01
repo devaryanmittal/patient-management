@@ -14,9 +14,20 @@ import lombok.Data;
 import com.pm.patient_service.enums.PatientStatus;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 @Data
 @Entity
+@Table(
+        name = "patient",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uk_patient_email",
+                        columnNames = "email"
+                )
+        }
+)
 public class Patient {
 
     @Id
@@ -28,7 +39,7 @@ public class Patient {
 
     @NotNull
     @Email
-    @Column(unique = true)
+    @Column(nullable = false)
     private String email;
 
     @NotNull
