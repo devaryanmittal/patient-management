@@ -174,6 +174,7 @@ public class PatientService {
         patient.setEmail(patientRequestDTO.getEmail());
         patient.setAddress(patientRequestDTO.getAddress());
         patient.setDateOfBirth(patientRequestDTO.getDateOfBirth());
+        patient.setPatientVersion(patient.getPatientVersion() + 1);
         Patient updatedPatient = patientRepository.save(patient);
         evictCacheAfterCommit(id);
         outboxService.savePatientUpdatedEvent(updatedPatient);
@@ -191,9 +192,9 @@ public class PatientService {
 
         patient.setStatus(PatientStatus.INACTIVE);
 
-        patient.setStatusVersion(patient.getStatusVersion() + 1);
+        patient.setPatientVersion(patient.getPatientVersion() + 1);
 
-        outboxService.savePatientStatusChangedEvent(patient);
+        outboxService.savePatientUpdatedEvent(patient);
 
         evictCacheAfterCommit(id);
 
@@ -211,9 +212,9 @@ public class PatientService {
 
         patient.setStatus(PatientStatus.ACTIVE);
 
-        patient.setStatusVersion(patient.getStatusVersion() + 1);
+        patient.setPatientVersion(patient.getPatientVersion() + 1);
 
-        outboxService.savePatientStatusChangedEvent(patient);
+        outboxService.savePatientUpdatedEvent(patient);
 
         evictCacheAfterCommit(id);
 

@@ -66,6 +66,6 @@ public class BillingAccount {
     @Column(nullable = false, length = 20)
     private PatientStatus patientStatus = PatientStatus.ACTIVE;
 
-    @Column(nullable = false)
-    private long lastProcessedStatusVersion = 0L;
+    @Column(name = "last_processed_status_version", nullable = false)
+    private long lastProcessedPatientVersion = 0L;
 }

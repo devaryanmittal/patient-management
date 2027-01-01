@@ -64,11 +64,13 @@ public class KafkaConsumer {
 
         if (!violations.isEmpty()) {
 
-            log.warn("Invalid patient.created event. Violation count: {}",
-                    violations.size());
+            log.warn(
+                    "Invalid patient event. Violation count: {}",
+                    violations.size()
+            );
 
             throw new IllegalArgumentException(
-                    "Invalid patient.created event"
+                    "Invalid patient event"
             );
         }
     }
@@ -89,5 +91,34 @@ public class KafkaConsumer {
         log.info("Received patient.status.changed event");
 
         billingService.processPatientStatusChangedEvent(event);
+    }
+
+    @KafkaListener(
+            topics = "patient.updated",
+            groupId = "billing-patient-update-group",
+            properties = {
+                    "spring.json.value.default.type="
+                            + "com.pm.billing_service.kafka.KafkaEvent",
+                    "spring.json.use.type.headers=false",
+                    "auto.offset.reset=earliest"
+            }
+    )
+    public void consumePatientUpdatedEvent(KafkaEvent event) {
+
+        if (event == null) {
+            throw new IllegalArgumentException(
+                    "Patient update event cannot be null"
+            );
+        }
+
+        BillingRequestDTO request = new BillingRequestDTO();
+
+        request.setPatientId(event.getPatientId());
+        request.setName(event.getName());
+        request.setEmail(event.getEmail());
+
+        validateRequest(request);
+
+        billingService.processPatientUpdatedEvent(event);
     }
 }

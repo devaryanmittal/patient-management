@@ -31,10 +31,7 @@ public class KafkaConfig {
             LoggerFactory.getLogger(KafkaConfig.class);
 
     private static final String DLT_TOPIC =
-            "patient.created.billing.DLT";
-
-    private static final String STATUS_DLT_TOPIC =
-            "patient.status.changed.billing.DLT";
+            "billing.patient.DLT";
 
     @Bean
     public NewTopic billingDeadLetterTopic() {
@@ -52,23 +49,8 @@ public class KafkaConfig {
         DeadLetterPublishingRecoverer recoverer =
                 new DeadLetterPublishingRecoverer(
                         kafkaTemplate,
-                        (record, exception) -> {
-                            log.error(
-                                    "Sending failed event to DLT. Topic: {}, Offset: {}",
-                                    record.topic(),
-                                    record.offset(),
-                                    exception
-                            );
-
-                            String destinationTopic = switch (record.topic()) {
-
-                                case "patient.status.changed" -> STATUS_DLT_TOPIC;
-
-                                default -> DLT_TOPIC;
-                            };
-
-                            return new TopicPartition(destinationTopic, -1);
-                        }
+                        (record, exception) ->
+                                new TopicPartition(DLT_TOPIC, -1)
                 );
 
         recoverer.setFailIfSendResultIsError(true);
@@ -114,9 +96,8 @@ public class KafkaConfig {
     }
 
     @Bean
-    public NewTopic patientStatusDeadLetterTopic() {
-
-        return TopicBuilder.name(STATUS_DLT_TOPIC)
+    public NewTopic billingPatientDeadLetterTopic() {
+        return TopicBuilder.name(DLT_TOPIC)
                 .partitions(1)
                 .replicas(1)
                 .build();

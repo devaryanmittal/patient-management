@@ -1,13 +1,11 @@
 package com.pm.patient_service.scheduler;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pm.patient_service.enums.OutboxStatus;
 import com.pm.patient_service.model.OutboxEvent;
 import com.pm.patient_service.repository.OutboxRepository;
 import com.pm.patient_service.kafka.KafkaEvent;
-import com.pm.patient_service.kafka.PatientStatusChangedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -54,7 +52,7 @@ public class OutboxPublisher {
 
             try {
 
-                Object payload = deserializePayload(event);
+                KafkaEvent payload = deserializePayload(event);
 
                 kafkaTemplate.send(
                         event.getTopic(),
@@ -122,26 +120,12 @@ public class OutboxPublisher {
         }
     }
 
-    private Object deserializePayload(OutboxEvent event)
+    private KafkaEvent deserializePayload(OutboxEvent event)
             throws JsonProcessingException {
 
-        return switch (event.getEventType()) {
-
-            case "PATIENT_CREATED", "PATIENT_UPDATED" ->
-                    objectMapper.readValue(
-                            event.getPayload(),
-                            KafkaEvent.class
-                    );
-
-            case "PATIENT_STATUS_CHANGED" ->
-                    objectMapper.readValue(
-                            event.getPayload(),
-                            PatientStatusChangedEvent.class
-                    );
-
-            default -> throw new IllegalArgumentException(
-                    "Unsupported event type: " + event.getEventType()
-            );
-        };
+        return objectMapper.readValue(
+                event.getPayload(),
+                KafkaEvent.class
+        );
     }
 }

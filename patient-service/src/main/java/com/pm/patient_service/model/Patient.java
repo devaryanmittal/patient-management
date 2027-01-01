@@ -45,6 +45,6 @@ public class Patient {
     @Column(nullable = false, length = 20)
     private PatientStatus status = PatientStatus.ACTIVE;
 
-    @Column(nullable = false)
-    private long statusVersion = 0L;
+    @Column(name = "status_version", nullable = false)
+    private long patientVersion = 0L;
 }

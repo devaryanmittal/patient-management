@@ -20,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.pm.billing_service.dto.PagedResponseDTO;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import com.pm.billing_service.kafka.KafkaEvent;
+import com.pm.billing_service.enums.PatientStatus;
 
 @Service
 public class BillingService {
@@ -162,7 +164,7 @@ public class BillingService {
                 );
 
         if (event.getStatusVersion()
-                <= billingAccount.getLastProcessedStatusVersion()) {
+                <= billingAccount.getLastProcessedPatientVersion()) {
 
             log.info("Duplicate or outdated event ignored: {}",
                     event.getEventId());
@@ -172,7 +174,7 @@ public class BillingService {
 
         billingAccount.setPatientStatus(event.getStatus());
 
-        billingAccount.setLastProcessedStatusVersion(
+        billingAccount.setLastProcessedPatientVersion(
                 event.getStatusVersion()
         );
 
@@ -181,5 +183,64 @@ public class BillingService {
         log.info("Processed patient status event: {}, version: {}",
                 event.getEventId(),
                 event.getStatusVersion());
+    }
+
+    @Transactional
+    public void processPatientUpdatedEvent(KafkaEvent event) {
+
+        if (event == null
+                || event.getPatientId() == null
+                || event.getStatus() == null
+                || event.getPatientVersion() == null
+                || event.getPatientVersion() <= 0
+                || !"PATIENT_UPDATED".equals(event.getEventType())) {
+
+            throw new IllegalArgumentException(
+                    "Invalid patient updated event"
+            );
+        }
+
+        UUID patientId = UUID.fromString(event.getPatientId());
+
+        PatientStatus patientStatus =
+                PatientStatus.valueOf(event.getStatus());
+
+        BillingAccount billingAccount = billingAccountRepository
+                .findByPatientIdForUpdate(patientId)
+                .orElseThrow(() ->
+                        new BillingAccountNotFoundException(
+                                "Billing account not found for patient: "
+                                        + patientId
+                        )
+                );
+
+        if (event.getPatientVersion()
+                <= billingAccount.getLastProcessedPatientVersion()) {
+
+            log.info(
+                    "Duplicate or outdated patient update ignored. "
+                            + "Patient ID: {}, Version: {}",
+                    patientId,
+                    event.getPatientVersion()
+            );
+
+            return;
+        }
+
+        billingAccount.setName(event.getName());
+        billingAccount.setEmail(event.getEmail());
+        billingAccount.setPatientStatus(patientStatus);
+
+        billingAccount.setLastProcessedPatientVersion(
+                event.getPatientVersion()
+        );
+
+        billingAccount.setLastModifiedDate(LocalDateTime.now());
+
+        log.info(
+                "Processed patient update. Patient ID: {}, Version: {}",
+                patientId,
+                event.getPatientVersion()
+        );
     }
 }

@@ -14,4 +14,6 @@ public class KafkaEvent {
     private String name;
     private String email;
     private String eventType;
+    private String status;
+    private Long patientVersion;
 }
