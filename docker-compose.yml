@@ -406,6 +406,57 @@ services:
     ports:
       - "127.0.0.1:8025:8025"
 
+  doctor-postgres:
+    image: postgres:15
+    container_name: doctor-db
+
+    environment:
+      POSTGRES_DB: ${DOCTOR_DB_NAME}
+      POSTGRES_USER: ${DOCTOR_DB_USERNAME}
+      POSTGRES_PASSWORD: ${DOCTOR_DB_PASSWORD:?DOCTOR_DB_PASSWORD is required}
+
+    ports:
+      - "127.0.0.1:5438:5432"
+
+    volumes:
+      - doctor_postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+    restart: unless-stopped
+
+  doctor-service:
+    build: ./doctor-service
+    container_name: doctor-service
+
+    ports:
+      - "127.0.0.1:4009:4009"
+
+    depends_on:
+      doctor-postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://doctor-postgres:5432/${DOCTOR_DB_NAME}
+      DOCTOR_DB_USERNAME: ${DOCTOR_DB_USERNAME}
+      DOCTOR_DB_PASSWORD: ${DOCTOR_DB_PASSWORD}
+
+      EUREKA_URL: http://eureka-server:8761/eureka/
+
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+
+    restart: unless-stopped
+
 volumes:
   postgres_data:
   billing_postgres_data:
@@ -413,3 +464,4 @@ volumes:
   redis_data:
   appointment_postgres_data:
   analytics_postgres_data:
+  doctor_postgres_data:
